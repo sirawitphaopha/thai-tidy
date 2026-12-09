@@ -333,7 +333,7 @@ const T = {
       fix_pdf_codes: "แปลงรหัส PDF เก่ากลับเป็นไทย", remove_invisible: "ลบอักขระล่องหน",
       drop_orphan_marks: "ลบสระ วรรณยุกต์ที่ไม่มีพยัญชนะนำ", unify_spaces: "ช่องว่างแปลกเป็นวรรคธรรมดา",
       collapse_spaces: "วรรคซ้อนเหลือวรรคเดียว", tight_quotes: "ลบวรรคด้านในคำพูด",
-      quote_scope: "คำพูดจับคู่ข้ามบรรทัด", yamok: "ไม้ยมก", ellipsis: "จุดไข่ปลา", quotes: "เครื่องหมายคำพูด", digits: "ตัวเลข",
+      quote_scope: "คำพูดจับคู่ข้ามบรรทัด", spaced_dots: "อ่าน . . . เป็นจุดไข่ปลา", yamok: "ไม้ยมก", ellipsis: "จุดไข่ปลา", quotes: "เครื่องหมายคำพูด", digits: "ตัวเลข",
     },
     choice: {
       yamok: ["ไม่แตะ", "เว้นวรรคแบบราชบัณฑิต"], ellipsis: ["ไม่แตะ", "… ตัวเดียว", "... จุดสามตัว"],
@@ -385,7 +385,7 @@ const T = {
       fix_pdf_codes: "Old PDF codes back to Thai", remove_invisible: "Remove invisible characters",
       drop_orphan_marks: "Remove marks with no consonant", unify_spaces: "Odd spaces made plain",
       collapse_spaces: "Repeated spaces made one", tight_quotes: "No spaces just inside quotes",
-      quote_scope: "Quotes pair across lines", yamok: "Mai yamok (ๆ)", ellipsis: "Ellipsis", quotes: "Quotation marks", digits: "Digits",
+      quote_scope: "Quotes pair across lines", spaced_dots: "Read . . . as an ellipsis", yamok: "Mai yamok (ๆ)", ellipsis: "Ellipsis", quotes: "Quotation marks", digits: "Digits",
     },
     choice: {
       yamok: ["Leave alone", "Royal Institute spacing"], ellipsis: ["Leave alone", "… one character", "... three dots"],
@@ -445,12 +445,12 @@ let fileName = "";
 let preset = "novel";
 const undoStack = [];
 const PRESETS = {
-  novel:    { fix_pdf_codes: 1, remove_invisible: 1, drop_orphan_marks: 0, unify_spaces: 1, collapse_spaces: 1, tight_quotes: 1, quote_scope: 0, yamok: 1, ellipsis: 1, quotes: 1, digits: 0 },
-  subtitle: { fix_pdf_codes: 1, remove_invisible: 1, drop_orphan_marks: 0, unify_spaces: 1, collapse_spaces: 1, tight_quotes: 0, quote_scope: 0, yamok: 1, ellipsis: 0, quotes: 0, digits: 0 },
-  new:      { fix_pdf_codes: 1, remove_invisible: 0, drop_orphan_marks: 0, unify_spaces: 0, collapse_spaces: 0, tight_quotes: 0, quote_scope: 0, yamok: 1, ellipsis: 0, quotes: 0, digits: 0 },
-  encoding: { fix_pdf_codes: 1, remove_invisible: 0, drop_orphan_marks: 0, unify_spaces: 0, collapse_spaces: 0, tight_quotes: 0, quote_scope: 0, yamok: 0, ellipsis: 0, quotes: 0, digits: 0 },
+  novel:    { fix_pdf_codes: 1, remove_invisible: 1, drop_orphan_marks: 0, unify_spaces: 1, collapse_spaces: 1, tight_quotes: 1, quote_scope: 0, spaced_dots: 0, yamok: 1, ellipsis: 1, quotes: 1, digits: 0 },
+  subtitle: { fix_pdf_codes: 1, remove_invisible: 1, drop_orphan_marks: 0, unify_spaces: 1, collapse_spaces: 1, tight_quotes: 0, quote_scope: 0, spaced_dots: 0, yamok: 1, ellipsis: 0, quotes: 0, digits: 0 },
+  new:      { fix_pdf_codes: 1, remove_invisible: 0, drop_orphan_marks: 0, unify_spaces: 0, collapse_spaces: 0, tight_quotes: 0, quote_scope: 0, spaced_dots: 0, yamok: 1, ellipsis: 0, quotes: 0, digits: 0 },
+  encoding: { fix_pdf_codes: 1, remove_invisible: 0, drop_orphan_marks: 0, unify_spaces: 0, collapse_spaces: 0, tight_quotes: 0, quote_scope: 0, spaced_dots: 0, yamok: 0, ellipsis: 0, quotes: 0, digits: 0 },
 };
-const BITS = ["fix_pdf_codes", "remove_invisible", "drop_orphan_marks", "unify_spaces", "collapse_spaces", "tight_quotes", "quote_scope"];
+const BITS = ["fix_pdf_codes", "remove_invisible", "drop_orphan_marks", "unify_spaces", "collapse_spaces", "tight_quotes", "quote_scope", "spaced_dots"];
 const TWO = { yamok: 8, ellipsis: 10, quotes: 12, digits: 14 };
 let opts = { ...PRESETS.novel };
 

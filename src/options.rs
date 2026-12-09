@@ -44,6 +44,14 @@ pub struct Options {
     pub yamok: Yamok,
     /// How to write an ellipsis.
     pub ellipsis: Ellipsis,
+    /// Read full stops with spaces between them (`. . .`, at least three)
+    /// as an ellipsis, as left by scanned books and typewriter habits, and
+    /// write it in the chosen [`Ellipsis`] style: `…` with
+    /// [`Ellipsis::Char`], otherwise `...`. Only full stops and spaces may
+    /// stand in the run, so `1. 2. 3.` and `A. B. C.` are left alone. With
+    /// [`Options::collapse_spaces`] the gaps may hold several spaces, with
+    /// [`Options::unify_spaces`] look-alike spaces. Off in every preset.
+    pub spaced_dots: bool,
     /// How to write quotation marks.
     pub quotes: Quotes,
     /// Remove spaces just after an opening quote and just before a closing
@@ -76,6 +84,7 @@ impl Options {
             collapse_spaces: false,
             yamok: Yamok::Keep,
             ellipsis: Ellipsis::Keep,
+            spaced_dots: false,
             quotes: Quotes::Keep,
             tight_quotes: false,
             quote_scope: QuoteScope::Line,
@@ -97,6 +106,7 @@ impl Options {
             collapse_spaces: true,
             yamok: Yamok::Spaced,
             ellipsis: Ellipsis::Char,
+            spaced_dots: false,
             quotes: Quotes::Curly,
             tight_quotes: true,
             quote_scope: QuoteScope::Line,
@@ -172,6 +182,12 @@ impl Options {
     /// Choose how to write an ellipsis.
     pub const fn ellipsis(mut self, style: Ellipsis) -> Self {
         self.ellipsis = style;
+        self
+    }
+
+    /// Read `. . .` as an ellipsis, or not.
+    pub const fn spaced_dots(mut self, on: bool) -> Self {
+        self.spaced_dots = on;
         self
     }
 

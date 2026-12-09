@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.1.3: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.1.4: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -180,6 +180,7 @@ assert!(is_normalized_with("เด็กๆ", Options::encoding_only()));
 | `collapse_spaces` repeated spaces made one | off | off | on | on |
 | `yamok` mai yamok (ๆ) | `Keep` | `Spaced` | `Spaced` | `Spaced` |
 | `ellipsis` ellipsis | `Keep` | `Keep` | `Char` … | `Keep` |
+| `spaced_dots` `. . .` read as an ellipsis | off | off | off | off |
 | `quotes` quotation marks | `Keep` | `Keep` | `Curly` | `Keep` |
 | `tight_quotes` spaces inside quotes removed | off | off | on | off |
 | `quote_scope` how far quotes pair | `Line` | `Line` | `Line` | `Line` |
@@ -308,6 +309,17 @@ assert_eq!(normalize_with("จบ..", to_char), "จบ..");         // two dots
 
 let to_dots = Options::new().ellipsis(Ellipsis::Dots);
 assert_eq!(normalize_with("เดี๋ยวก่อน…", to_dots), "เดี๋ยวก่อน...");
+```
+
+**`spaced_dots(bool)`** reads full stops with spaces between them (`. . .`, at least three) as an ellipsis, as scanned books and typewriter habits leave them, and writes it in the chosen ellipsis style: `…` with `Ellipsis::Char`, otherwise `...`. Only full stops and spaces may stand in the run, so a numbered list `1. 2. 3.` and initials `A. B. C.` are left alone. With `collapse_spaces` the gaps may hold several spaces, with `unify_spaces` look-alike spaces. Off in every preset.
+
+```rust
+use thai_tidy::{normalize_with, Ellipsis, Options};
+
+let o = Options::new().spaced_dots(true);
+assert_eq!(normalize_with("รอก่อน. . . แล้วค่อยไป", o), "รอก่อน... แล้วค่อยไป");
+assert_eq!(normalize_with("รอก่อน. . .", o.ellipsis(Ellipsis::Char)), "รอก่อน…");
+assert_eq!(normalize_with("ข้อ 1. 2. 3.", o), "ข้อ 1. 2. 3.");   // a list, left alone
 ```
 
 **`quotes(Quotes)`** how to write quotation marks.
@@ -536,6 +548,30 @@ match normalize_with(text, Options::novel()) {
 }
 ```
 
+### Word files (.docx)
+
+Word keeps a paragraph as a row of runs (`<w:r>` in `word/document.xml`), each with its own formatting. A new run starts wherever the formatting changes, and often where nothing visible changes at all: after spell-checking, tracked changes or pasting. So a tone mark can sit in a different run from its consonant, and repairing each run alone would miss it, or break the syllable.
+
+Pass the runs of one paragraph as pieces instead:
+
+1. Read the text of each `<w:t>` in the paragraph, in order. Each one is a piece. Leave field codes (`<w:instrText>`) out
+2. Start a new paragraph-sentence at a line break (`<w:br/>`) or a tab, the way a reader sees it
+3. Call `normalize_pieces` with the pieces and the options you use
+4. Write each returned piece back into its own `<w:t>`, and keep every run's formatting as it was. A piece may come back empty
+5. Show every `TagMoved` repair: a syllable moved across a formatting edge, so check that the bold or colour still covers the right letters
+
+```rust
+use thai_tidy::{normalize_pieces, FixKind, Options};
+
+// One paragraph in three runs: "น" plain, sara am and mai tho typed first in bold, "ตาไหล" plain
+let runs = ["น", "\u{0E33}\u{0E49}", "ตาไหล"];
+let (fixed, fixes) = normalize_pieces(&runs, Options::new());
+assert_eq!(fixed, ["น\u{0E49}\u{0E33}", "", "ตาไหล"]);      // the syllable moved into the run of its consonant
+assert!(fixes.iter().any(|f| f.kind == FixKind::TagMoved));  // so the bold edge should be checked
+```
+
+The crate opens no files itself; any library that reads and writes `.docx` (or a zip library with an XML reader) does the reading and writing.
+
 ---
 
 ## 7. Optional features
@@ -585,6 +621,13 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.1.4 (2026-12-09)
+
+New
+
+- The option `spaced_dots` reads `. . .` as an ellipsis and writes it in the chosen style. Lists such as `1. 2. 3.` are left alone. Off in every preset
+- The guide shows how to repair Word files, where a tone mark can sit in a different run from its consonant
 
 ### 0.1.3 (2026-12-09)
 

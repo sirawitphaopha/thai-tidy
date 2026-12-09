@@ -41,7 +41,7 @@ pub extern "C" fn output_ptr() -> *const u8 {
 ///
 /// Bits of `flags`: 0 fix_pdf_codes, 1 remove_invisible, 2 drop_orphan_marks,
 /// 3 unify_spaces, 4 collapse_spaces, 5 tight_quotes, 6 quotes pair across
-/// lines; two bits each from 8 yamok (keep, spaced), 10 ellipsis (keep,
+/// lines, 7 spaced_dots; two bits each from 8 yamok (keep, spaced), 10 ellipsis (keep,
 /// char, dots), 12 quotes (keep, curly, straight), 14 digits (keep, arabic,
 /// thai).
 #[allow(unsafe_code)] // only for #[no_mangle]: the page finds the function by name
@@ -108,6 +108,7 @@ fn options(flags: u32) -> Options {
         .collapse_spaces(bit(4))
         .tight_quotes(bit(5))
         .quote_scope(if bit(6) { QuoteScope::Text } else { QuoteScope::Line })
+        .spaced_dots(bit(7))
         .yamok(if two(8) == 1 { Yamok::Spaced } else { Yamok::Keep })
         .ellipsis(match two(10) {
             1 => Ellipsis::Char,
@@ -200,5 +201,6 @@ mod tests {
         assert!(o.fix_pdf_codes && o.drop_orphan_marks && !o.remove_invisible);
         assert_eq!(o.ellipsis, Ellipsis::Dots);
         assert_eq!(o.digits, Digits::Arabic);
+        assert!(options(1 << 7).spaced_dots && !o.spaced_dots);
     }
 }

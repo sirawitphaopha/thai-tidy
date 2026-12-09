@@ -60,6 +60,7 @@ Only one style choice is on by default: mai yamok (ๆ) spaced the Royal Institu
 | `yamok(Yamok::Keep)` | Leaves mai yamok (ๆ) alone |
 | `ellipsis(Ellipsis::Char)` | Turns `...` or `....` into a single `…`. A deliberate `……` stays |
 | `ellipsis(Ellipsis::Dots)` | Turns `…` into three full stops |
+| `spaced_dots(true)` | Reads `. . .` (full stops with spaces between) as an ellipsis, written in the chosen style. Lists like `1. 2. 3.` are left alone. Off by default |
 | `quotes(Quotes::Curly)` | Curly quotes `“ ”` `‘ ’`. Straight quotes become curly, and curly ones facing the wrong way are turned around |
 | `quotes(Quotes::Straight)` | Straight quotes `"` `'` everywhere |
 | `tight_quotes(true)` | Removes the spaces just inside quotes, `“ ไปกัน ”` becomes `“ไปกัน”`. Spaces outside stay |

@@ -38,6 +38,47 @@ fn subtitle_preset_repairs_but_keeps_the_team_style() {
     assert_eq!(with(o, line), "ตอน ๑ แม่บอกว่า เด็ก ๆ \"ไปนอน...\"");
 }
 
+// ---- Spaced dots ---------------------------------------------------------------
+
+#[test]
+fn spaced_dots_are_off_in_every_preset() {
+    for o in [Options::encoding_only(), Options::new(), Options::novel(), Options::subtitle()] {
+        assert!(!o.spaced_dots);
+    }
+    assert_eq!(with(Options::novel(), "รอก่อน. . ."), "รอก่อน. . .");
+}
+
+#[test]
+fn spaced_dots_become_one_ellipsis_in_the_chosen_style() {
+    let text = "รอก่อน. . . แล้วค่อยไป";
+    assert_eq!(with(Options::new().spaced_dots(true), text), "รอก่อน... แล้วค่อยไป");
+    assert_eq!(with(Options::novel().spaced_dots(true), text), "รอก่อน… แล้วค่อยไป");
+    assert_eq!(with(Options::new().spaced_dots(true), "ไป . . . . มา"), "ไป ... มา");
+    let (_, fixes) = normalize_report(text, Options::new().spaced_dots(true));
+    assert_eq!(fixes[0].kind, FixKind::Ellipsis);
+    assert_eq!((fixes[0].char_index, fixes[0].char_len), (6, 5));
+}
+
+#[test]
+fn spaced_dots_leave_lists_initials_and_pairs_alone() {
+    let o = Options::novel().spaced_dots(true).ellipsis(Ellipsis::Keep);
+    for s in ["ข้อ 1. 2. 3. จบ", "Mr. A. B. C. Smith", "จบ. .", "ไป. . ..", "ไป.. . ."] {
+        assert_eq!(with(o, s), s, "{s:?}");
+    }
+}
+
+#[test]
+fn spaced_dots_with_wide_gaps_follow_the_space_options() {
+    let text = "รอ.  .  .";
+    // Gaps of two spaces count only when spaces are being collapsed.
+    assert_eq!(with(Options::new().spaced_dots(true), text), text);
+    assert_eq!(with(Options::new().spaced_dots(true).collapse_spaces(true), text), "รอ...");
+    // A no-break space counts only when look-alike spaces are made plain.
+    let nbsp = "รอ.\u{00A0}.\u{00A0}.";
+    assert_eq!(with(Options::new().spaced_dots(true), nbsp), nbsp);
+    assert_eq!(with(Options::new().spaced_dots(true).unify_spaces(true), nbsp), "รอ...");
+}
+
 #[test]
 fn every_preset_takes_every_option() {
     // The sets differ only in which options start on; each one can turn on

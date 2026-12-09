@@ -28,6 +28,7 @@ pub(crate) fn needs_work(text: &str, o: Options) -> bool {
             || (o.yamok != Yamok::Keep && c == YAMOK)
             || (o.ellipsis == Ellipsis::Char && c == '.' && dots >= 2)
             || (o.ellipsis == Ellipsis::Dots && c == ELLIPSIS)
+            || (o.spaced_dots && c == '.' && (prev == ' ' || is_odd_space(prev)))
             || ((o.quotes != Quotes::Keep || o.tight_quotes)
                 && (is_double_quote(c) || is_single_quote(c)))
             || (o.digits == Digits::Arabic && thai_digit_to_arabic(c).is_some())

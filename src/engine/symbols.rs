@@ -1,11 +1,14 @@
 //! Ellipsis and digits.
 
 use super::State;
-use crate::glyphs::{arabic_digit_to_thai, in_latin_word, thai_digit_to_arabic, ELLIPSIS};
+use crate::glyphs::{arabic_digit_to_thai, in_latin_word, is_odd_space, thai_digit_to_arabic, ELLIPSIS};
 use crate::report::FixKind;
 use crate::style::{Digits, Ellipsis};
 
 pub(super) fn ellipsis(st: &mut State<'_>, c: char) -> bool {
+    if st.o.spaced_dots && c == '.' && spaced_dots(st) {
+        return true;
+    }
     match st.o.ellipsis {
         Ellipsis::Char if c == '.' => {
             let run = st.chars[st.i..].iter().take_while(|&&d| d == '.').count();
@@ -29,6 +32,45 @@ pub(super) fn ellipsis(st: &mut State<'_>, c: char) -> bool {
         }
         _ => false,
     }
+}
+
+/// `. . .` (three or more full stops, spaces between) written as one
+/// ellipsis. The gaps hold one space, or several when spaces are being
+/// collapsed, and look-alike spaces count when they are being made plain,
+/// so that fixing twice gives what fixing once gave.
+fn spaced_dots(st: &mut State<'_>) -> bool {
+    if st.prev() == Some('.') {
+        return false;
+    }
+    let gap_char = |c: char| c == ' ' || (st.o.unify_spaces && is_odd_space(c));
+    let mut dots = 1;
+    let mut k = st.i + 1;
+    let mut last = st.i;
+    loop {
+        let gap = st.chars[k.min(st.chars.len())..].iter().take_while(|&&c| gap_char(c)).count();
+        let gap_ok = gap == 1 || (gap > 1 && st.o.collapse_spaces);
+        if !gap_ok || st.chars.get(k + gap) != Some(&'.') {
+            break;
+        }
+        last = k + gap;
+        dots += 1;
+        k = last + 1;
+    }
+    // A full stop right after the run would make it a different thing.
+    if dots < 3 || st.chars.get(last + 1) == Some(&'.') {
+        return false;
+    }
+    let from = st.here();
+    if st.o.ellipsis == Ellipsis::Char {
+        st.out.push(ELLIPSIS, from);
+    } else {
+        for _ in 0..3 {
+            st.out.push('.', from);
+        }
+    }
+    st.fix_range(FixKind::Ellipsis, st.i, last);
+    st.i = last + 1;
+    true
 }
 
 /// Digits, except inside English words and codes (x265, COVID-19).
