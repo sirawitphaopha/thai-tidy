@@ -24,6 +24,17 @@ pub struct Options {
     /// Off by default because some programs insert zero width spaces on
     /// purpose to mark word breaks for line wrapping.
     pub remove_invisible: bool,
+    /// Remove vowels and tone marks that have no consonant in front of them
+    /// (at the start of a line, after a space, after a digit or a leading
+    /// vowel). Screens usually draw nothing for them, so they go unnoticed,
+    /// but they show up as a stray mark or a dotted circle when the text is
+    /// printed or opened in another program. Each removal is reported as
+    /// [`FixKind::OrphanMarkRemoved`](crate::FixKind::OrphanMarkRemoved),
+    /// level [`Level::Check`](crate::Level::Check), because the mark may
+    /// have belonged to a letter that was lost. Off in every preset; when
+    /// off, such marks are kept and reported as
+    /// [`FixKind::OrphanMark`](crate::FixKind::OrphanMark).
+    pub drop_orphan_marks: bool,
     /// Turn no-break spaces and other look-alike spaces into a plain space.
     pub unify_spaces: bool,
     /// Turn two or more plain spaces in a row into one. Line breaks and tabs
@@ -60,6 +71,7 @@ impl Options {
         Options {
             fix_pdf_codes: true,
             remove_invisible: false,
+            drop_orphan_marks: false,
             unify_spaces: false,
             collapse_spaces: false,
             yamok: Yamok::Keep,
@@ -80,6 +92,7 @@ impl Options {
         Options {
             fix_pdf_codes: true,
             remove_invisible: true,
+            drop_orphan_marks: false,
             unify_spaces: true,
             collapse_spaces: true,
             yamok: Yamok::Spaced,
@@ -100,6 +113,12 @@ impl Options {
     /// Remove invisible characters, or not.
     pub const fn remove_invisible(mut self, on: bool) -> Self {
         self.remove_invisible = on;
+        self
+    }
+
+    /// Remove vowels and tone marks with no consonant in front, or not.
+    pub const fn drop_orphan_marks(mut self, on: bool) -> Self {
+        self.drop_orphan_marks = on;
         self
     }
 

@@ -12,3 +12,5 @@ cc 898f2eaeb652ba49d3762edb5a6c7e0640c0538b6cced15d7c4cbd551ec57c0d # shrinks to
 cc bb87861d6fa56b288bd6af1fc5cc0f15b867e11546b1749760ae774fa52008d9 # shrinks to s = "‘๑ก‘ "
 cc 93c12e1c3b6edbfb9039a8850a38f8b081549c32fd0f79450c73969c884ac6f1 # shrinks to s = "\u{f70a} ๆ"
 cc 494ecd862c088f64dc21beacdd824b3f06ff18c98d0d1dde1aef9617ef0f1728 # shrinks to s = "'a 'aก'"
+cc bc36f6562b54cecc5282b34088aea970d090be7e93007046e312234e187979a0 # shrinks to s = "ำ \u{f70a}"
+cc bd122c6b9c0ae6ca683bbffe5be5378573157429bf71407c920f0b9550d82d4c # shrinks to s = " ๆำ"

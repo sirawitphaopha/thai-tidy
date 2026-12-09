@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.1.0: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.1.1: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -107,6 +107,29 @@ assert_eq!(fixes[0].char_index, 3);   // the 4th character (counting from 0)
 assert_eq!(fixes[0].byte_index, 3);   // byte 3
 ```
 
+### normalize_changes
+
+Splits the repair into separate changes, each with the text it proposes, so a program can show every point with its own "fix this" button and a "fix all" button. Each `Change` holds where it sits in the input, the proposed `replacement`, the repairs that explain it (`fixes`) and a `level()`. Problems that are only reported come back as changes that propose no new text, with level `Unfixed`.
+
+Making every change gives exactly the fixed text. Making only one is safe too; check the result again afterwards, because one change can affect another (removing a stray mark can stop an old PDF code from touching Thai text).
+
+```rust
+use thai_tidy::{normalize_changes, FixKind, Level, Options};
+
+let text = "เเม่กับลูกๆ \u{0E48}";
+let (fixed, changes) = normalize_changes(text, Options::new());
+assert_eq!(fixed, "แม่กับลูก ๆ \u{0E48}");
+assert_eq!(changes.len(), 3);
+assert_eq!(changes[0].replacement, "แ");              // เเ -> แ
+assert_eq!(changes[0].fixes[0].kind, FixKind::DoubleSaraE);
+assert_eq!(changes[2].level(), Level::Unfixed);        // a stray mai ek, only reported
+
+// One button: make just the first change
+assert_eq!(changes[0].apply_to(text), "แม่กับลูกๆ \u{0E48}");
+```
+
+The [try-it page](demo/) is built on this function.
+
 ### is_normalized and is_normalized_with
 
 A quick check of whether the text is already clean, without copying it. Handy for showing a warning sign in a program.
@@ -132,6 +155,7 @@ assert!(is_normalized_with("เด็กๆ", Options::encoding_only()));
 | Thai encoding repairs | always on | always on | always on |
 | `fix_pdf_codes` old PDF codes | on | on | on |
 | `remove_invisible` invisible characters | off | off | on |
+| `drop_orphan_marks` marks with no consonant removed | off | off | off |
 | `unify_spaces` odd spaces made plain | off | off | on |
 | `collapse_spaces` repeated spaces made one | off | off | on |
 | `yamok` mai yamok (ๆ) | `Keep` | `Spaced` | `Spaced` |
@@ -187,6 +211,18 @@ assert_eq!(normalize_with("แม่\u{200B}น้ำ\u{00AD}ใจ", o), "แ�
 
 let family = "ครอบครัว 👨\u{200D}👩\u{200D}👧";
 assert_eq!(normalize_with(family, o), family);   // the emoji stays whole
+```
+
+**`drop_orphan_marks(bool)`** removes vowels and tone marks that have no consonant in front of them: at the start of a line, after a space, after a digit or after a leading vowel. Screens usually draw nothing for such a mark, so it goes unnoticed while you edit, then turns up as a stray mark or a dotted circle when the text is printed or opened in another program. Each removal is reported as `OrphanMarkRemoved`, level `Check`, because the mark may have belonged to a letter that was lost and is worth a look. Marks that belong to a consonant are never removed, even when they are out of order or doubled. Off in every preset; when off, such marks stay and are reported as `OrphanMark`, level `Unfixed`.
+
+```rust
+use thai_tidy::{normalize_report, FixKind, Level, Options};
+
+let o = Options::new().drop_orphan_marks(true);
+let (fixed, fixes) = normalize_report("\u{0E48}สวัสดี", o);   // a stray mai ek (่) typed first
+assert_eq!(fixed, "สวัสดี");
+assert_eq!(fixes[0].kind, FixKind::OrphanMarkRemoved);
+assert_eq!(fixes[0].kind.level(), Level::Check);
 ```
 
 **`unify_spaces(bool)`** turns characters that only look like a space (a no-break space or an ideographic space, for instance) into a plain space.
@@ -364,6 +400,7 @@ Every kind of repair has a level that says whether a person should look at it. A
 | `QuoteSpacing` | Sure | A space inside quotes removed | `“ ไป ”` to `“ไป”` |
 | `Digit` | Sure | A digit converted | `๑` to `1` |
 | `TagMoved` | Check | A syllable cut by a tag had to be repaired, so it moved whole into its consonant's piece (section 5) | |
+| `OrphanMarkRemoved` | Check | Only with `drop_orphan_marks`: a vowel or tone mark with no consonant in front was removed. It may have belonged to a lost letter | `่สวัสดี` to `สวัสดี` |
 | `OrphanMark` | Unfixed | A vowel or tone mark with no consonant in front | a tone mark at the start of a line, after a space, after a leading vowel |
 | `RepeatedLeadingVowel` | Unfixed | A leading vowel typed twice | `โโ` `ใใ` `ไไ` `แแ` |
 
@@ -526,6 +563,15 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.1.1 (2026-12-09)
+
+New
+
+- `normalize_changes` splits the repair into separate changes with the text each one proposes, for a "fix this" button per point. Its type `Change` has `apply_to` to make one change alone
+- A try-it web page in `demo/`: the real crate compiled to WebAssembly, in Thai and English
+- The reported span of a space removed before a closing quote, or before mai yamok (ๆ), now covers the space as well
+- The option `drop_orphan_marks` removes vowels and tone marks with no consonant in front, reported as the new kind `FixKind::OrphanMarkRemoved` (level `Check`). Off in every preset, so existing results do not change
 
 ### 0.1.0 (2026-12-09) the first release as thai-tidy
 

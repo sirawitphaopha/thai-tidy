@@ -277,3 +277,71 @@ fn novel_preset_is_stable_on_many_inputs() {
         assert_eq!(once, twice, "not stable for {s:?}");
     }
 }
+
+// ---- Orphan marks ------------------------------------------------------------
+
+fn drop_on() -> Options {
+    Options::new().drop_orphan_marks(true)
+}
+
+#[test]
+fn orphan_marks_are_kept_unless_asked() {
+    for o in [Options::encoding_only(), Options::new(), Options::novel()] {
+        assert!(!o.drop_orphan_marks);
+    }
+    let (out, fixes) = normalize_report("\u{0E34}กา", Options::new());
+    assert_eq!(out, "\u{0E34}กา");
+    assert_eq!(fixes[0].kind, FixKind::OrphanMark);
+}
+
+#[test]
+fn orphan_mark_at_line_start_is_removed_and_reported() {
+    let text = "\u{0E34}กา\n\u{0E48}\u{0E49}ไป";
+    let (out, fixes) = normalize_report(text, drop_on());
+    assert_eq!(out, "กา\nไป");
+    assert_eq!(fixes.len(), 2);
+    assert!(fixes.iter().all(|f| f.kind == FixKind::OrphanMarkRemoved));
+    assert_eq!(fixes[0].kind.level(), thai_tidy::Level::Check);
+    assert_eq!((fixes[0].char_index, fixes[0].char_len), (0, 1));
+    // The two tone marks in a row are one repair.
+    assert_eq!((fixes[1].char_index, fixes[1].char_len), (4, 2));
+}
+
+#[test]
+fn orphan_marks_after_space_digit_and_leading_vowel() {
+    assert_eq!(with(drop_on(), "เขา \u{0E48}ไป"), "เขา ไป");
+    assert_eq!(with(drop_on(), "12\u{0E38}3"), "123");
+    assert_eq!(with(drop_on(), "เ\u{0E34}ก"), "เก");
+    assert_eq!(with(drop_on(), "\u{0E33}"), "");
+}
+
+#[test]
+fn marks_on_a_consonant_are_never_removed() {
+    // Out of order, doubled, or ํ + า: all belong to the consonant.
+    for s in ["ก\u{0E48}\u{0E34}", "ก\u{0E48}\u{0E48}", "ก\u{0E4D}า\u{0E48}", "น\u{0E49}\u{0E33}"] {
+        let (_, fixes) = normalize_report(s, drop_on());
+        assert!(
+            fixes.iter().all(|f| f.kind != FixKind::OrphanMarkRemoved),
+            "{s:?}: {fixes:?}"
+        );
+    }
+}
+
+#[test]
+fn removing_a_mark_lets_neighbour_rules_see_the_final_text() {
+    // Once the mark is gone the quote follows a digit: a prime, not an
+    // opening quote. Fixing again changes nothing.
+    let o = Options::novel().drop_orphan_marks(true);
+    let once = with(o, "จอ 24\u{0E34}\" นิ้ว");
+    assert_eq!(once, "จอ 24\" นิ้ว");
+    assert_eq!(with(o, &once), once);
+    // Spaces on both sides of the removed mark collapse to one.
+    assert_eq!(with(o, "ไป \u{0E48} มา"), "ไป มา");
+}
+
+#[test]
+fn orphan_marks_make_text_not_normalized_only_when_dropping() {
+    assert!(is_normalized_with("\u{0E34}กา", Options::new()));
+    assert!(!is_normalized_with("\u{0E34}กา", drop_on()));
+    assert!(is_normalized_with("กา", drop_on()));
+}

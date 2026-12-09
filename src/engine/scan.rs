@@ -17,7 +17,9 @@ pub(crate) fn needs_work(text: &str, o: Options) -> bool {
     let mut prev = '\0';
     let mut thai_marks = false;
     let mut dots = 0usize; // full stops in a row just before `c`
+    let mut base = '\0'; // the last character that is not a mark
     for c in text.chars() {
+        let mark = c == SARA_AM || is_mark(c);
         let hit = (c == SARA_E && prev == SARA_E)
             || (o.fix_pdf_codes && is_thai_pua(c))
             || (o.remove_invisible && is_invisible(c))
@@ -29,11 +31,15 @@ pub(crate) fn needs_work(text: &str, o: Options) -> bool {
             || ((o.quotes != Quotes::Keep || o.tight_quotes)
                 && (is_double_quote(c) || is_single_quote(c)))
             || (o.digits == Digits::Arabic && thai_digit_to_arabic(c).is_some())
-            || (o.digits == Digits::Thai && c.is_ascii_digit());
+            || (o.digits == Digits::Thai && c.is_ascii_digit())
+            || (o.drop_orphan_marks && mark && !is_thai_consonant(base));
         if hit {
             return true;
         }
-        thai_marks |= c == SARA_AM || is_mark(c);
+        thai_marks |= mark;
+        if !mark {
+            base = c;
+        }
         dots = if c == '.' { dots + 1 } else { 0 };
         prev = c;
     }

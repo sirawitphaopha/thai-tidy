@@ -43,6 +43,11 @@ pub enum FixKind {
     /// the start of a line or after a space. Left as it is. Level
     /// [`Level::Unfixed`].
     OrphanMark,
+    /// Only with [`Options::drop_orphan_marks`](crate::Options::drop_orphan_marks):
+    /// a vowel or tone mark with no consonant in front of it was removed.
+    /// The mark may have belonged to a letter that was lost, so its level is
+    /// [`Level::Check`].
+    OrphanMarkRemoved,
     /// The same leading vowel twice in a row (`โโ` `ใใ` `ไไ` `แแ`). Left as
     /// it is. Level [`Level::Unfixed`].
     RepeatedLeadingVowel,
@@ -78,7 +83,9 @@ impl FixKind {
     /// ```
     pub const fn level(self) -> Level {
         match self {
-            FixKind::ConflictingMarks | FixKind::TagMoved => Level::Check,
+            FixKind::ConflictingMarks | FixKind::TagMoved | FixKind::OrphanMarkRemoved => {
+                Level::Check
+            }
             FixKind::OrphanMark | FixKind::RepeatedLeadingVowel => Level::Unfixed,
             _ => Level::Sure,
         }

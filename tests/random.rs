@@ -5,7 +5,7 @@
 use proptest::prelude::*;
 use std::borrow::Cow;
 use thai_tidy::{
-    normalize_pieces, normalize_report, normalize_with, Digits, Ellipsis, Level, Options, QuoteScope,
+    normalize_changes, normalize_pieces, normalize_report, normalize_with, Digits, Ellipsis, Level, Options, QuoteScope,
     Quotes, Yamok,
 };
 
@@ -26,6 +26,11 @@ const POOL: &[char] = &[
     '\u{1F468}', '\u{1F469}', '\u{200D}', '\u{FE0F}', // emoji and the joiner
     'โ', 'ไ', // more leading vowels
 ];
+
+/// Vowels and tone marks that sit on a consonant, sara am included.
+fn is_thai_mark(c: char) -> bool {
+    matches!(c, '\u{0E31}' | '\u{0E33}'..='\u{0E3A}' | '\u{0E47}'..='\u{0E4E}')
+}
 
 fn text() -> impl Strategy<Value = String> {
     proptest::collection::vec(proptest::sample::select(POOL), 0..40)
@@ -49,6 +54,9 @@ fn presets() -> Vec<Options> {
         Options::encoding_only().tight_quotes(true),
         Options::new().fix_pdf_codes(false),
         Options::novel().quote_scope(QuoteScope::Text),
+        Options::novel().drop_orphan_marks(true),
+        Options::encoding_only().drop_orphan_marks(true),
+        Options::new().drop_orphan_marks(true).fix_pdf_codes(false),
     ]
 }
 
@@ -99,6 +107,43 @@ proptest! {
             }
             if o.collapse_spaces {
                 prop_assert!(!out.contains("  "), "{:?}", out);
+            }
+            if o.drop_orphan_marks {
+                // Every mark left sits on a consonant (other marks between).
+                let mut base = '\0';
+                for c in out.chars() {
+                    if is_thai_mark(c) {
+                        prop_assert!(('ก'..='ฮ').contains(&base), "{:?} in {:?}", c, out);
+                    } else {
+                        base = c;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Making every change gives the fixed text; changes never overlap; a
+    /// change proposes new text exactly when it is not only reported. (Making
+    /// one change alone may change what the others do, for example a removed
+    /// mark can stop an old PDF code from touching Thai text, so a program
+    /// checks again after each one.)
+    #[test]
+    fn changes_add_up_to_the_whole_fix(s in text()) {
+        for o in presets() {
+            let (fixed, changes) = normalize_changes(&s, o);
+            prop_assert_eq!(&fixed, &normalize_with(&s, o).into_owned());
+            let mut rebuilt = s.clone();
+            for c in changes.iter().rev() {
+                rebuilt = c.apply_to(&rebuilt);
+            }
+            prop_assert_eq!(&rebuilt, &fixed, "options {:?} changes {:?}", o, changes);
+            for pair in changes.windows(2) {
+                prop_assert!(pair[0].byte_index + pair[0].byte_len <= pair[1].byte_index, "{:?}", changes);
+            }
+            for c in &changes {
+                prop_assert!(!c.fixes.is_empty(), "{:?}", c);
+                let original = &s[c.byte_index..c.byte_index + c.byte_len];
+                prop_assert_eq!(c.replacement == original, c.level() == Level::Unfixed, "{:?}", c);
             }
         }
     }

@@ -98,7 +98,8 @@ fn trim_before_close(st: &mut State<'_>, double: bool, next: Option<char>) {
         for _ in 0..spaces {
             st.out.pop();
         }
-        st.fix_here(FixKind::QuoteSpacing);
+        // The report covers the removed spaces as well as the quote.
+        st.fix_range(FixKind::QuoteSpacing, st.i - st.spaces_before(), st.i);
     }
 }
 

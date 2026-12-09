@@ -51,6 +51,7 @@ Only one style choice is on by default: mai yamok (ๆ) spaced the Royal Institu
 | Option | What it does |
 | --- | --- |
 | `remove_invisible` | Removes invisible characters picked up when copying from the web, such as zero width spaces and soft hyphens. The joiner inside an emoji (👨‍👩‍👧) is kept |
+| `drop_orphan_marks` | Removes vowels and tone marks with no consonant in front (a stray mark typed at the start of a line or after a space). Screens hide them, printers show them. Each removal is reported for a check |
 | `unify_spaces` | Turns characters that only look like a space (a no-break space, for instance) into a plain space |
 | `collapse_spaces` | Turns two or more spaces in a row into one. Line breaks and tabs are left alone |
 | `yamok(Yamok::Spaced)` | **On by default.** Royal Institute spacing, `เด็ก ๆ ชอบ`. No space is added before closing punctuation such as `”` `!` `…`, nor after an opening bracket or quote, as in `(ๆ)`. A no-break space in front of ๆ counts as its space. Spaced is the only style offered |
@@ -127,6 +128,8 @@ for fix in &fixes {
 assert!(is_normalized("แม่น้ำ"));
 ```
 
+For a checker with a "fix this" button on every point, `normalize_changes` gives each change with the text it proposes. The try-it page in [`demo/`](demo/) is built on it: open `demo/index.html` in a browser, paste a novel, and fix point by point or all at once. Everything runs on your computer.
+
 ## Turning options on and off
 
 Options chain together:
@@ -195,6 +198,7 @@ One file per subject:
 | `src/options.rs` | `Options` and its three presets |
 | `src/style.rs` | The writing-style choices: mai yamok (ๆ), ellipsis, quotes, quote scope, digits |
 | `src/report.rs` | The repair report `Fix` `FixKind` and the three warning levels `Level` |
+| `src/changes.rs` | `normalize_changes` and `Change`: each change with the text it proposes |
 | `src/pieces.rs` | `normalize_pieces`, for text the caller has cut into pieces at its tags |
 | `src/syllable.rs` | One Thai syllable and the standard order of its marks |
 | `src/old_pdf.rs` | Codes left by old Thai PDF fonts, and which groups to convert |

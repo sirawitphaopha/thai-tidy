@@ -59,7 +59,8 @@ pub(super) fn yamok(st: &mut State<'_>, c: char) -> bool {
     });
     let from = st.here();
     if push_yamok(&mut st.out, next_closes, st.o.yamok, st.open_quote_end, from) {
-        st.fix_here(FixKind::YamokSpacing);
+        // The report covers the spaces before ๆ too, which may have gone.
+        st.fix_range(FixKind::YamokSpacing, st.i - st.spaces_before(), st.i);
     }
     st.i += 1;
     true

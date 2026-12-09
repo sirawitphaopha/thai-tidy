@@ -96,6 +96,7 @@
 extern crate alloc;
 
 // What the caller sees: settings, the repair report, writing styles.
+mod changes;
 mod options;
 mod pieces;
 mod report;
@@ -113,6 +114,7 @@ use alloc::vec::Vec;
 
 use engine::{needs_work, process};
 
+pub use changes::{normalize_changes, Change};
 pub use options::Options;
 pub use pieces::normalize_pieces;
 pub use report::{Fix, FixKind, Level};
