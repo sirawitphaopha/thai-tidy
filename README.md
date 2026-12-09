@@ -29,6 +29,12 @@ The full guide, with every function, every option and the version history, is in
 
 ## What's new
 
+**0.3.1**
+
+- Impossible mark combinations (`กิู` `ก่็` `กำุ`) are left as typed with only `FixKind::ImpossibleMarks` (`Level::Unfixed`), no longer reordered
+- An ellipsis (`...` or `…`) before a clock time is treated as a word boundary rather than a decimal point (`…10:30PM` and `...10:30PM` stay stable, `1.5pm` still untouched)
+- Try-it page 0.1.5: switches for the two 0.3.0 options, names for the three new report kinds, and a toolbar that stays on one row on every screen
+
 **0.3.0**
 
 - `trim_trailing_spaces`: removes trailing spaces, tabs and odd spaces at line ends and the end of the text (on in `Options::subtitle()`, `FixKind::TrailingSpace`)
@@ -254,7 +260,7 @@ PROPTEST_CASES=50000 cargo test --release --all-features --test random
 cargo test --release --test speed -- --ignored --nocapture
 ```
 
-Latest run (2026-12-09): 182 tests and 88 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each. Speed (measured 2026-12-08): three megabytes of clean text take 11 ms; text that needs repairs, 35 ms.
+Latest run (2026-12-09): 183 tests and 88 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each. Speed (measured 2026-12-08): three megabytes of clean text take 11 ms; text that needs repairs, 35 ms.
 
 ## How the code is laid out
 

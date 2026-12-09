@@ -157,3 +157,43 @@ fn non_time_numbers_before_am_pm_are_left_alone() {
     assert_eq!(with(thai, "1.5 pm"), "๑.๕ pm");
     assert_eq!(with(thai, "นัด 10:30 pm"), "นัด 10:30 pm");
 }
+
+#[test]
+fn ellipsis_before_clock_time_is_stable_and_a_word_boundary() {
+    let dots_thai = Options::new()
+        .ellipsis(Ellipsis::Dots)
+        .digits(Digits::Thai)
+        .space_before_am_pm(true);
+    let char_thai = Options::new()
+        .ellipsis(Ellipsis::Char)
+        .digits(Digits::Thai)
+        .space_before_am_pm(true);
+
+    for (input, want) in [
+        ("…1PM", "...1 PM"),
+        ("…10:30PM", "...10:30 PM"),
+        ("...1PM", "...1 PM"),
+        ("...10:30PM", "...10:30 PM"),
+        ("....10:30PM", "....10:30 PM"),
+        ("1PM", "1 PM"),
+        ("1.5pm", "1.5pm"),
+    ] {
+        let once = with(dots_thai, input);
+        let twice = with(dots_thai, &once);
+        assert_eq!(once, want, "first pass for {input:?}");
+        assert_eq!(twice, once, "second pass not stable for {input:?}");
+    }
+
+    for (input, want) in [
+        ("...1PM", "…1 PM"),
+        ("...10:30PM", "…10:30 PM"),
+        ("a...1", "a…๑"),
+        ("1...a", "๑…a"),
+        ("1.5pm", "1.5pm"),
+    ] {
+        let once = with(char_thai, input);
+        let twice = with(char_thai, &once);
+        assert_eq!(once, want, "first pass for {input:?}");
+        assert_eq!(twice, once, "second pass not stable for {input:?}");
+    }
+}

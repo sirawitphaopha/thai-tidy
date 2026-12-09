@@ -34,14 +34,33 @@ pub(crate) fn is_any_digit(c: char) -> bool {
 /// Is the digit at `i` part of an English word or code such as `x265`,
 /// `1080p`, `COVID-19` or `H.264`? Such digits are never converted.
 pub(crate) fn in_latin_word(chars: &[char], i: usize) -> bool {
-    let left = chars.get(..i).unwrap_or(&[]).iter().rev().take_while(|&&c| is_code_part(c));
-    let right = chars.get(i + 1..).unwrap_or(&[]).iter().take_while(|&&c| is_code_part(c));
-    left.chain(right).any(|c| c.is_ascii_alphabetic()) || time_before_am_pm(chars, i)
+    let left = (0..i).rev().take_while(|&k| is_code_part_at(chars, k));
+    let right = (i + 1..chars.len()).take_while(|&k| is_code_part_at(chars, k));
+    left.chain(right)
+        .any(|k| chars.get(k).is_some_and(char::is_ascii_alphabetic))
+        || time_before_am_pm(chars, i)
 }
 
 /// Characters that hold an English word or code together.
 fn is_code_part(c: char) -> bool {
     c.is_ascii_alphanumeric() || is_any_digit(c) || matches!(c, '-' | '_' | '.' | ':' | '/' | '+')
+}
+
+/// Is the character at `k` part of a run of 3 or more dots (`...`), which is
+/// an ellipsis (a word boundary) rather than a decimal point or code separator?
+fn is_ellipsis_dot(chars: &[char], k: usize) -> bool {
+    if chars.get(k) != Some(&'.') {
+        return false;
+    }
+    let left = chars.get(..k).unwrap_or(&[]).iter().rev().take_while(|&&c| c == '.').count();
+    let right = chars.get(k + 1..).unwrap_or(&[]).iter().take_while(|&&c| c == '.').count();
+    left + 1 + right >= 3
+}
+
+/// Is the character at `k` part of an English word, code, or clock time
+/// (treating `...` and longer dot runs as a boundary, like `…`)?
+fn is_code_part_at(chars: &[char], k: usize) -> bool {
+    chars.get(k).is_some_and(|&c| is_code_part(c) && !is_ellipsis_dot(chars, k))
 }
 
 /// How many characters the AM or PM at `i` takes: `am` `pm` `a.m.` `p.m.`
@@ -119,8 +138,8 @@ fn is_clock_time(s: &[char]) -> bool {
 /// Is the digit at `i` part of a time followed by spaces and AM or PM, as
 /// in `10:30 PM`? The time belongs to the English words after it.
 fn time_before_am_pm(chars: &[char], i: usize) -> bool {
-    let start = i - chars.get(..i).unwrap_or(&[]).iter().rev().take_while(|&&c| is_code_part(c)).count();
-    let end = i + 1 + chars.get(i + 1..).unwrap_or(&[]).iter().take_while(|&&c| is_code_part(c)).count();
+    let start = i - (0..i).rev().take_while(|&k| is_code_part_at(chars, k)).count();
+    let end = i + 1 + (i + 1..chars.len()).take_while(|&k| is_code_part_at(chars, k)).count();
     let Some(token) = chars.get(start..end) else {
         return false;
     };
@@ -142,9 +161,15 @@ fn time_before_am_pm(chars: &[char], i: usize) -> bool {
 /// takes.
 pub(crate) fn am_pm_after_time(chars: &[char], i: usize) -> Option<usize> {
     let before = chars.get(..i).unwrap_or(&[]);
-    let time = before.iter().rev().take_while(|&&c| is_any_digit(c) || c == ':' || c == '.').count();
-    let before_time = i.checked_sub(time + 1).and_then(|k| before.get(k)).copied();
-    let joined_to_code = before_time.is_some_and(is_code_part);
+    let time = (0..before.len())
+        .rev()
+        .take_while(|&k| {
+            before
+                .get(k)
+                .is_some_and(|&c| (is_any_digit(c) || c == ':' || c == '.') && !is_ellipsis_dot(chars, k))
+        })
+        .count();
+    let joined_to_code = i.checked_sub(time + 1).is_some_and(|k| is_code_part_at(chars, k));
     let token = before.get(i - time..i)?;
     if joined_to_code || !is_clock_time(token) {
         return None;

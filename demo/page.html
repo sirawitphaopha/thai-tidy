@@ -118,7 +118,18 @@
 
   /* ---- editor */
   /* The left toolbar and the right tabs share one height, so their lines meet. */
-  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 14px; min-height: var(--strip); border-bottom: 1px solid var(--line); flex: none; }
+  .toolbar { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 6px 14px; min-height: var(--strip); border-bottom: 1px solid var(--line); flex: none; container-type: inline-size; overflow: hidden; }
+  /* One row on every screen: the toolbar first tightens, then the secondary
+     buttons drop their words (the word stays as the tooltip), then the rest
+     except Check. The widths follow the toolbar itself, not the window. */
+  .toolbar-in { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; }
+  .toolbar-in .btn { min-height: 32px; justify-content: center; }
+  /* Measured in Chrome: all words need 741px (Thai) at full padding, 653px tightened. */
+  @container (max-width: 740px) { .toolbar-in { gap: 4px; } .toolbar-in .btn { padding: 3px 8px; gap: 5px; } }
+  @container (max-width: 652px) { .toolbar-in .btn.minor > span { display: none; } }
+  @container (max-width: 470px) { .toolbar-in .btn:not(.go) > span { display: none; } .toolbar-in .sep { display: none; } }
+  @container (max-width: 336px) { .toolbar-in { gap: 3px; } .toolbar-in .btn > span { display: none; } .toolbar-in .btn { padding: 3px 6px; } }
+  @media (max-width: 400px) { .toolbar { padding: 6px 10px; } }
   /* No focus marks here: moving between points focuses the text box again and again, and a mark would blink. */
   .editor { position: relative; flex: 1; min-height: 140px; display: flex; background: #fff; }
   .editor textarea, .hl {
@@ -266,17 +277,17 @@
 <div class="work">
   <section class="pane">
     <div class="pane-head"><i data-icon="file"></i><h2 data-t="inputTitle"></h2><span class="grow"></span><label class="find" id="findBox"><i data-icon="search" class="sm"></i><input type="search" id="find" autocomplete="off" spellcheck="false"><button type="button" class="findClear" id="findClear" hidden><i data-icon="x" class="sm"></i></button><span class="findCount" id="findCount"></span></label><span class="zoom" role="group" id="zoom"><i data-icon="zoom" class="sm"></i><button type="button" data-zoom="0" style="font-size:12px">ก</button><button type="button" data-zoom="1" style="font-size:15px">ก</button><button type="button" data-zoom="2" style="font-size:19px">ก</button></span></div>
-    <div class="toolbar">
+    <div class="toolbar"><div class="toolbar-in">
       <button type="button" class="btn go" id="run"><i data-icon="scan"></i><span data-t="run"></span></button>
       <button type="button" class="btn" id="fixAll" disabled><i data-icon="checkAll"></i><span data-t="fixAll"></span></button>
       <button type="button" class="btn" id="undo" disabled><i data-icon="undo"></i><span data-t="undo"></span></button>
       <span class="sep"></span>
-      <button type="button" class="btn" id="paste"><i data-icon="paste"></i><span data-t="paste"></span></button>
-      <button type="button" class="btn" id="sample"><i data-icon="book"></i><span data-t="sample"></span></button>
-      <label class="btn" style="margin:0"><i data-icon="folder"></i><span data-t="open"></span><input type="file" id="file" accept=".txt,.srt,.ass,.vtt,.md,.csv,text/*" hidden></label>
-      <button type="button" class="btn" id="copy"><i data-icon="copy"></i><span data-t="copy"></span></button>
-      <button type="button" class="btn" id="save"><i data-icon="download"></i><span data-t="save"></span></button>
-    </div>
+      <button type="button" class="btn minor" id="paste"><i data-icon="paste"></i><span data-t="paste"></span></button>
+      <button type="button" class="btn minor" id="sample"><i data-icon="book"></i><span data-t="sample"></span></button>
+      <label class="btn minor" style="margin:0"><i data-icon="folder"></i><span data-t="open"></span><input type="file" id="file" accept=".txt,.srt,.ass,.vtt,.md,.csv,text/*" hidden></label>
+      <button type="button" class="btn minor" id="copy"><i data-icon="copy"></i><span data-t="copy"></span></button>
+      <button type="button" class="btn minor" id="save"><i data-icon="download"></i><span data-t="save"></span></button>
+    </div></div>
     <div class="editor"><div class="hl" id="hl" aria-hidden="true"></div><textarea id="text" spellcheck="false"></textarea></div>
     <div class="status"><span><i data-icon="type" class="sm"></i><span id="count"></span></span><span><kbd>Ctrl+Enter</kbd> <span data-t="keyRun"></span></span><span><kbd>F8</kbd> <span data-t="keyNext"></span></span><span class="grow"></span><span><i data-icon="lock" class="sm"></i><span data-t="private"></span></span></div>
     <details class="settings" id="settings">
@@ -333,8 +344,13 @@ const T = {
     opt: {
       fix_pdf_codes: "แปลงรหัส PDF เก่ากลับเป็นไทย", remove_invisible: "ลบอักขระล่องหน",
       drop_orphan_marks: "ลบสระ วรรณยุกต์ที่ไม่มีพยัญชนะนำ", unify_spaces: "ช่องว่างแปลกเป็นวรรคธรรมดา",
-      collapse_spaces: "วรรคซ้อนเหลือวรรคเดียว", tight_quotes: "ลบวรรคด้านในคำพูด",
+      collapse_spaces: "วรรคซ้อนเหลือวรรคเดียว", trim_trailing_spaces: "ลบวรรคท้ายบรรทัด",
+      paiyan_spacing: "วรรคไปยาลน้อยแบบราชบัณฑิต", tight_quotes: "ลบวรรคด้านในคำพูด",
       quote_scope: "คำพูดจับคู่ข้ามบรรทัด", spaced_dots: "อ่าน . . . เป็นจุดไข่ปลา", space_before_am_pm: "วรรคก่อน AM PM", yamok: "ไม้ยมก", ellipsis: "จุดไข่ปลา", quotes: "เครื่องหมายคำพูด", digits: "ตัวเลข",
+    },
+    optTip: {
+      trim_trailing_spaces: "ลบวรรค แท็บ และช่องว่างแปลกท้ายบรรทัด เช่น ก ข  ⏎ → ก ข⏎",
+      paiyan_spacing: "เว้นวรรครอบ ฯลฯ และหลัง ฯ เช่น ขนม ฯลฯ มากมาย · ฯพณฯ ไม่แตะ",
     },
     choice: {
       yamok: ["ไม่แตะ", "เว้นวรรคแบบราชบัณฑิต"], ellipsis: ["ไม่แตะ", "… ตัวเดียว", "... จุดสามตัว"],
@@ -349,10 +365,13 @@ const T = {
       OrphanMark: "สระหรือวรรณยุกต์ไม่มีพยัญชนะนำ จอมักไม่แสดง แต่พิมพ์ออกกระดาษหรือเปิดโปรแกรมอื่นจะโผล่ แก้อัตโนมัติไม่ได้ ถ้าอยากลบ เปิดตัวเลือก “ลบสระ วรรณยุกต์ที่ไม่มีพยัญชนะนำ”",
       OrphanMarkRemoved: "ลบสระหรือวรรณยุกต์ที่ไม่มีพยัญชนะนำ เครื่องหมายนี้อาจเป็นของตัวอักษรที่หายไป ควรดู",
       RepeatedLeadingVowel: "สระหน้าซ้ำสองตัว (โโ ใใ ไไ แแ) น่าจะพิมพ์ผิด แต่บางคำตั้งใจ ต้องดูเอง",
+      ImpossibleMarks: "เครื่องหมายบนพยัญชนะเดียวกันที่อยู่ด้วยกันไม่ได้ ไม่ได้แก้",
       SaraAmComposed: "นิคหิตกับสระอา (ํ + า) ต่อเป็นสระอำ (ำ) ตัวเดียว",
       InvisibleRemoved: "ลบอักขระล่องหนที่ติดมาตอนก๊อปจากเว็บหรือ PDF",
       Space: "ช่องว่างแปลก (เช่น no-break space) เป็นวรรคธรรมดา หรือวรรคซ้อนเหลือวรรคเดียว",
+      TrailingSpace: "ลบวรรคท้ายบรรทัด",
       YamokSpacing: "เว้นวรรคไม้ยมกแบบราชบัณฑิต เว้นหน้าและหลัง",
+      PaiyanSpacing: "ปรับวรรครอบไปยาลน้อย",
       Ellipsis: "เขียนจุดไข่ปลาแบบที่เลือก", Quote: "เปลี่ยนเครื่องหมายคำพูดตามที่เลือก หรือหันตัวที่หันผิดด้าน",
       QuoteSpacing: "ลบวรรคด้านในเครื่องหมายคำพูด", Digit: "เปลี่ยนตัวเลขตามที่เลือก", AmPmSpace: "เติมวรรคระหว่างเวลากับ AM PM",
       PdfCode: "รหัสฟอนต์ PDF เก่า (Windows U+F700 ถึง U+F71A หรือ Mac U+F884 ถึง U+F89E) แปลงกลับเป็นตัวไทย",
@@ -385,8 +404,13 @@ const T = {
     opt: {
       fix_pdf_codes: "Old PDF codes back to Thai", remove_invisible: "Remove invisible characters",
       drop_orphan_marks: "Remove marks with no consonant", unify_spaces: "Odd spaces made plain",
-      collapse_spaces: "Repeated spaces made one", tight_quotes: "No spaces just inside quotes",
+      collapse_spaces: "Repeated spaces made one", trim_trailing_spaces: "Trim spaces at line ends",
+      paiyan_spacing: "Royal Institute spacing for ฯ and ฯลฯ", tight_quotes: "No spaces just inside quotes",
       quote_scope: "Quotes pair across lines", spaced_dots: "Read . . . as an ellipsis", space_before_am_pm: "Space before AM or PM", yamok: "Mai yamok (ๆ)", ellipsis: "Ellipsis", quotes: "Quotation marks", digits: "Digits",
+    },
+    optTip: {
+      trim_trailing_spaces: "Remove spaces, tabs and odd spaces at line ends, e.g. ก ข  ⏎ → ก ข⏎",
+      paiyan_spacing: "Royal Institute spacing for ฯลฯ and ฯ; ฯพณฯ is left alone",
     },
     choice: {
       yamok: ["Leave alone", "Royal Institute spacing"], ellipsis: ["Leave alone", "… one character", "... three dots"],
@@ -401,10 +425,13 @@ const T = {
       OrphanMark: "A vowel or tone mark with no consonant in front. Screens often hide it, but it shows up in print or in other programs. It cannot be fixed safely; turn on “Remove marks with no consonant” to remove it",
       OrphanMarkRemoved: "Removed a vowel or tone mark with no consonant in front. It may have belonged to a lost letter, check it",
       RepeatedLeadingVowel: "A leading vowel typed twice (โโ ใใ ไไ แแ). Probably a typo, but some words mean it, look yourself",
+      ImpossibleMarks: "Marks that cannot sit together on one consonant, left as typed",
       SaraAmComposed: "Nikhahit plus sara aa (ํ + า) joined into one sara am (ำ)",
       InvisibleRemoved: "Removed an invisible character picked up when copying from the web or a PDF",
       Space: "An odd space (a no-break space, for instance) made plain, or repeated spaces made one",
+      TrailingSpace: "Removed spaces at a line end",
       YamokSpacing: "Mai yamok (ๆ) spaced the Royal Institute way, with a space on both sides",
+      PaiyanSpacing: "Changed spacing around ฯ or ฯลฯ",
       Ellipsis: "Ellipsis written the chosen way", Quote: "Quotation mark changed to the chosen style, or turned to face the right way",
       QuoteSpacing: "Removed a space just inside quotation marks", Digit: "Digit changed to the chosen kind", AmPmSpace: "A space put between a time and AM or PM",
       PdfCode: "An old PDF font code (Windows U+F700 to U+F71A, or Mac U+F884 to U+F89E) turned back into the Thai letter it stands for",
@@ -449,9 +476,16 @@ const undoStack = [];
 // they can never drift from Options::novel() and the others.
 const PRESET_NAMES = ["novel", "subtitle", "new", "encoding"];
 const PRESETS = Object.fromEntries(PRESET_NAMES.map((k) => [k, {}]));
-const BITS = ["fix_pdf_codes", "remove_invisible", "drop_orphan_marks", "unify_spaces", "collapse_spaces", "tight_quotes", "quote_scope", "spaced_dots", "space_before_am_pm"];
-// Bits 8 to 15 hold the two-bit choices below, so later switches sit from bit 16.
-const BIT_POS = { space_before_am_pm: 16 };
+const BITS = [
+  "fix_pdf_codes", "remove_invisible", "drop_orphan_marks", "unify_spaces", "collapse_spaces",
+  "trim_trailing_spaces", "paiyan_spacing", "tight_quotes", "quote_scope", "spaced_dots", "space_before_am_pm",
+];
+// Explicit bit positions matching demo/src/lib.rs (bits 8 to 15 hold TWO).
+const BIT_POS = {
+  fix_pdf_codes: 0, remove_invisible: 1, drop_orphan_marks: 2, unify_spaces: 3, collapse_spaces: 4,
+  tight_quotes: 5, quote_scope: 6, spaced_dots: 7,
+  space_before_am_pm: 16, trim_trailing_spaces: 17, paiyan_spacing: 18,
+};
 const bitOf = (k, i) => BIT_POS[k] ?? i;
 const TWO = { yamok: 8, ellipsis: 10, quotes: 12, digits: 14 };
 let opts = { ...PRESETS.novel };
@@ -797,7 +831,10 @@ function toast(msg) {
 function buildOptions() {
   const L = t();
   let html = `<label class="pick"><span>${L.preset}</span><select id="preset">${Object.keys(PRESETS).map((k) => `<option value="${k}" ${preset === k ? "selected" : ""}>${L.presets[k]}</option>`).join("")}</select></label><div class="rule"></div>`;
-  for (const k of BITS) html += `<label><input type="checkbox" data-opt="${k}" ${opts[k] ? "checked" : ""}> ${L.opt[k]}</label>`;
+  for (const k of BITS) {
+    const tip = L.optTip && L.optTip[k] ? ` title="${esc(L.optTip[k])}"` : "";
+    html += `<label${tip}><input type="checkbox" data-opt="${k}" ${opts[k] ? "checked" : ""}> ${L.opt[k]}</label>`;
+  }
   for (const k of Object.keys(TWO)) {
     const choices = L.choice[k].map((label, v) => `<option value="${v}" ${opts[k] === v ? "selected" : ""}>${label}</option>`).join("");
     html += `<label class="pick"><span>${L.opt[k]}</span><select data-opt="${k}">${choices}</select></label>`;
@@ -810,6 +847,12 @@ function applyLanguage() {
   document.querySelectorAll("[data-t]").forEach((el) => {
     const v = t()[el.dataset.t];
     if (typeof v === "string") el.textContent = v;
+  });
+  // Toolbar buttons keep their word as a tooltip and an accessible name for
+  // the widths where only the icon shows.
+  document.querySelectorAll(".toolbar .btn").forEach((b) => {
+    const w = b.querySelector("[data-t]");
+    if (w) { b.title = w.textContent; b.setAttribute("aria-label", w.textContent); }
   });
   document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === lang));
   document.title = "thai-tidy web";

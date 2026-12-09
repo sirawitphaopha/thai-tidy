@@ -178,6 +178,17 @@ pub(crate) fn rebuild_cluster(rest: &[char], out: &mut String) -> ClusterResult 
         || (has_am && (has_above || has_below))
         || maitaikhu_with_tone;
 
+    if res.impossible {
+        // Leave impossible mark sets exactly as typed so the user sees the
+        // original text with an Unfixed warning rather than a guessed reorder.
+        out.extend(rest.get(..i).unwrap_or_default().iter().copied());
+        return ClusterResult {
+            consumed: i,
+            impossible: true,
+            ..ClusterResult::default()
+        };
+    }
+
     res.reordered = am_before_marks || seen_order.out_of_order();
     for m in slots.iter().flatten() {
         out.push(*m);

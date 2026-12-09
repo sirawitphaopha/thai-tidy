@@ -53,6 +53,52 @@ const page = read(join(here, "page.html"));
 if (page.split(marker).length !== 2) {
   throw new Error(`page.html must hold ${marker} exactly once`);
 }
+
+// Parity check: every FixKind variant in src/report.rs must have both Thai and
+// English descriptions in page.html, and every bool option in src/options.rs
+// must appear in BITS and both option-label tables in page.html.
+function checkPageParity() {
+  const reportSrc = read(join(root, "src", "report.rs"));
+  const fixKindBlock = reportSrc.match(/pub enum FixKind \{([\s\S]*?)\n\}/);
+  const fixKinds = fixKindBlock
+    ? [...fixKindBlock[1].matchAll(/^\s+([A-Z][A-Za-z0-9]+),/gm)].map((m) => m[1])
+    : [];
+
+  const optionsSrc = read(join(root, "src", "options.rs"));
+  const optionsBlock = optionsSrc.match(/pub struct Options \{([\s\S]*?)\n\}/);
+  const boolOptions = optionsBlock
+    ? [...optionsBlock[1].matchAll(/^\s+pub\s+([a-z_]+)\s*:\s*bool,/gm)].map((m) => m[1])
+    : [];
+
+  const bitsMatch = page.match(/const BITS = \[([\s\S]*?)\];/);
+  const bits = new Set(bitsMatch ? [...bitsMatch[1].matchAll(/"([a-z_]+)"/g)].map((m) => m[1]) : []);
+
+  const extractTableKeys = (langKey, tableName) => {
+    const langBlock = page.match(new RegExp(`  ${langKey}: \\{([\\s\\S]*?)\\n  \\},`));
+    if (!langBlock) return new Set();
+    const tbl = langBlock[1].match(new RegExp(`${tableName}: \\{([\\s\\S]*?)\\n    \\},`));
+    if (!tbl) return new Set();
+    return new Set([...tbl[1].matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*:/g)].map((m) => m[1]));
+  };
+
+  const thWhy = extractTableKeys("th", "why");
+  const enWhy = extractTableKeys("en", "why");
+  const thOpt = extractTableKeys("th", "opt");
+  const enOpt = extractTableKeys("en", "opt");
+
+  const missing = [];
+  for (const k of fixKinds) {
+    if (!thWhy.has(k)) missing.push(`th.why missing FixKind::${k}`);
+    if (!enWhy.has(k)) missing.push(`en.why missing FixKind::${k}`);
+  }
+  for (const o of boolOptions) {
+    if (!bits.has(o)) missing.push(`BITS missing Options::${o}`);
+    if (!thOpt.has(o)) missing.push(`th.opt missing Options::${o}`);
+    if (!enOpt.has(o)) missing.push(`en.opt missing Options::${o}`);
+  }
+  return missing;
+}
+
 const webVersion = versionOf(join(here, "Cargo.toml"));
 const crateVersion = versionOf(join(root, "Cargo.toml"));
 const hash = sourceHash();
@@ -68,7 +114,7 @@ if (process.argv[2] === "--check") {
   // reported once, below, and not also as a changed page.
   const built = read(join(here, "index.html")).replace(/(<meta name="source-hash" content=")[0-9a-f]+/, `$1${hash}`);
   const wasm = built.slice(before.length, built.length - after.length);
-  const problems = [];
+  const problems = [...checkPageParity()];
   if (!built.startsWith(before) || !built.endsWith(after) || !/^[A-Za-z0-9+/=]+$/.test(wasm)) {
     problems.push("the page differs from page.html or from the versions in Cargo.toml");
   }

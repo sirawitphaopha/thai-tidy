@@ -1,6 +1,6 @@
 {
   "name": "thai-tidy",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Fix Thai typing and encoding mistakes and optionally tidy writing style (WebAssembly)",
   "type": "module",
   "main": "./index.mjs",

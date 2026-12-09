@@ -100,6 +100,18 @@ test("normalizeReport and normalizeChanges return structured results", () => {
   assert.equal(ch.changes.length, 2);
   assert.equal(ch.changes[0].replacement, "แ");
   assert.equal(ch.changes[1].replacement, " ๆ");
+
+  // Impossible mark combinations are left as typed and reported as unfixed.
+  const bad = "ก\u{0E34}\u{0E39}"; // กิู
+  const imp = normalizeChanges(bad, { preset: "encodingOnly" });
+  assert.equal(imp.fixed, bad);
+  assert.equal(imp.changes.length, 1);
+  assert.equal(imp.changes[0].level, "unfixed");
+  assert.equal(imp.changes[0].replacement, bad);
+  assert.deepEqual(
+    imp.changes[0].fixes.map((f) => f.kind),
+    ["ImpossibleMarks"],
+  );
 });
 
 test("searchKey and findAll match wrongly typed Thai", () => {

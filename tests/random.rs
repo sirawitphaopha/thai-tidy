@@ -122,11 +122,19 @@ proptest! {
                 prop_assert!(!out.contains("  "), "{:?}", out);
             }
             if o.drop_orphan_marks {
-                // Every mark left sits on a consonant (other marks between).
+                // Every mark left sits on a consonant, except inside an
+                // ImpossibleMarks span left verbatim (e.g. ํ + า + ิ).
+                let (_, out_fixes) = normalize_report(&out, o);
                 let mut base = '\0';
-                for c in out.chars() {
+                for (b, c) in out.char_indices() {
                     if is_thai_mark(c) {
-                        prop_assert!(('ก'..='ฮ').contains(&base), "{:?} in {:?}", c, out);
+                        let in_imp = out_fixes.iter().any(|f| {
+                            f.kind == FixKind::ImpossibleMarks
+                                && b >= f.byte_index && b < f.byte_index + f.byte_len
+                        });
+                        if !in_imp {
+                            prop_assert!(('ก'..='ฮ').contains(&base), "{:?} in {:?}", c, out);
+                        }
                     } else {
                         base = c;
                     }
@@ -157,6 +165,21 @@ proptest! {
                 prop_assert!(!c.fixes.is_empty(), "{:?}", c);
                 let original = &s[c.byte_index..c.byte_index + c.byte_len];
                 prop_assert_eq!(c.replacement == original, c.level() == Level::Unfixed, "{:?}", c);
+                for imp in c.fixes.iter().filter(|f| f.kind == FixKind::ImpossibleMarks) {
+                    let (a, b) = (imp.char_index, imp.char_index + imp.char_len);
+                    let mut overlaps = c.fixes.iter().filter(|f| f.char_index < b && a < f.char_index + f.char_len);
+                    prop_assert!(
+                        !overlaps.any(|f| matches!(
+                            f.kind,
+                            FixKind::Reordered | FixKind::DuplicateMark | FixKind::ConflictingMarks | FixKind::SaraAmComposed
+                        )),
+                        "impossible cluster altered by syllable fix: {:?}", c
+                    );
+                    let other = c.fixes.iter().any(|f| f.kind != FixKind::ImpossibleMarks && f.char_index < b && a < f.char_index + f.char_len);
+                    if !other && c.char_index == a && c.char_len == imp.char_len {
+                        prop_assert_eq!(c.replacement.as_str(), original, "{:?}", c);
+                    }
+                }
                 for f in &c.fixes {
                     prop_assert!(
                         f.char_index >= c.char_index

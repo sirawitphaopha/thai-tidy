@@ -15,3 +15,6 @@ cc 494ecd862c088f64dc21beacdd824b3f06ff18c98d0d1dde1aef9617ef0f1728 # shrinks to
 cc bc36f6562b54cecc5282b34088aea970d090be7e93007046e312234e187979a0 # shrinks to s = "ำ \u{f70a}"
 cc bd122c6b9c0ae6ca683bbffe5be5378573157429bf71407c920f0b9550d82d4c # shrinks to s = " ๆำ"
 cc e443efdba26cfcfe393bfafbf9f5344587c4b39d3e1ce73339a8125ea0e9e0a8 # shrinks to s = "0Am"
+cc c73a7e06002dd2f69218a755fe4964639848dbddb5ad5c53904394ae6b540c97 # shrinks to s = "ก\u{e38}\u{f701}ก\u{f70a}\u{f70a}"
+cc 5d7a3917fbbb1a387eab1e661077db1fcf7ac4babc83b9c19906b94476dd708d # shrinks to s = "ก\u{e4d}า\u{f885}"
+cc f138392060c313e342b848e6ce65a9108b7da71399dfb32a059c048f9ff22cab # shrinks to s = "…1PM"

@@ -110,28 +110,69 @@ fn triple_repeated_leading_vowel_is_one_report_and_change() {
 fn impossible_marks_are_reported_without_changing_text() {
     let o = Options::encoding_only();
     for bad in [
-        "ก\u{0E34}\u{0E39}", // กิู (above + below)
-        "ก\u{0E31}\u{0E38}", // กัุ (above + below)
-        "ก\u{0E34}\u{0E3A}", // กิฺ (above + phinthu)
-        "ก\u{0E34}\u{0E33}", // กิำ (above + sara am)
-        "ก\u{0E38}\u{0E33}", // กุำ (below + sara am)
-        "ก\u{0E47}\u{0E48}", // ก็่ (maitaikhu + tone)
+        // Above + below (both orders)
+        "ก\u{0E34}\u{0E39}", // กิู
+        "ก\u{0E39}\u{0E34}", // กูิ
+        "ก\u{0E31}\u{0E38}", // กัุ
+        "ก\u{0E38}\u{0E31}", // กุั
+        // Above + phinthu (both orders)
+        "ก\u{0E34}\u{0E3A}", // กิฺ
+        "ก\u{0E3A}\u{0E34}", // กฺิ
+        // Sara am + above or below (both orders)
+        "ก\u{0E34}\u{0E33}", // กิำ
+        "ก\u{0E33}\u{0E34}", // กำิ
+        "ก\u{0E38}\u{0E33}", // กุำ
+        "ก\u{0E33}\u{0E38}", // กำุ
+        // Mai tai khu + tone (both orders)
+        "ก\u{0E47}\u{0E48}", // ก็่
+        "ก\u{0E48}\u{0E47}", // ก่็
     ] {
-        // Order may be canonicalized (e.g. กิู -> กูิ), or stay as typed when already canonical.
+        // normalize: left untouched and borrowed
+        assert_eq!(thai_tidy::normalize(bad), bad, "normalize changed {bad:?}");
+        assert!(
+            matches!(normalize_with(bad, o), std::borrow::Cow::Borrowed(_)),
+            "normalize_with allocated for {bad:?}"
+        );
+
+        // normalize_report: unchanged text, only ImpossibleMarks (Unfixed), no Reordered
         let (out, fixes) = normalize_report(bad, o);
-        let imp: Vec<&thai_tidy::Fix> = fixes.iter().filter(|f| f.kind == FixKind::ImpossibleMarks).collect();
-        assert_eq!(imp.len(), 1, "{bad:?} -> {out:?}, {fixes:?}");
-        assert_eq!(imp[0].kind.level(), Level::Unfixed);
-        assert_eq!((imp[0].char_index, imp[0].char_len), (0, bad.chars().count()));
+        assert_eq!(out, bad, "normalize_report changed {bad:?}");
+        assert_eq!(fixes.len(), 1, "{bad:?}: {fixes:?}");
+        assert_eq!(fixes[0].kind, FixKind::ImpossibleMarks, "{bad:?}: {fixes:?}");
+        assert_eq!(fixes[0].kind.level(), Level::Unfixed);
+        assert_eq!((fixes[0].char_index, fixes[0].char_len), (0, bad.chars().count()));
+
+        // normalize_changes: one Unfixed change proposing no new text
+        let (ch_out, changes) = thai_tidy::normalize_changes(bad, o);
+        assert_eq!(ch_out, bad, "normalize_changes changed {bad:?}");
+        assert_eq!(changes.len(), 1, "{bad:?}: {changes:?}");
+        assert_eq!(changes[0].level(), Level::Unfixed, "{bad:?}: {changes:?}");
+        assert_eq!(changes[0].replacement, bad, "{bad:?}: {changes:?}");
+        assert_eq!(changes[0].fixes.len(), 1, "{bad:?}: {changes:?}");
+        assert_eq!(changes[0].fixes[0].kind, FixKind::ImpossibleMarks);
     }
-    // Already-canonical impossible combinations are left untouched (borrowed).
-    for canonical_bad in ["ก\u{0E39}\u{0E34}", "ก\u{0E34}\u{0E33}", "ก\u{0E47}\u{0E48}"] {
-        let (out, fixes) = normalize_report(canonical_bad, o);
-        assert_eq!(out, canonical_bad);
-        assert!(matches!(normalize_with(canonical_bad, o), std::borrow::Cow::Borrowed(_)));
-        assert_eq!(fixes.len(), 1, "{canonical_bad:?}: {fixes:?}");
-        assert_eq!(fixes[0].kind, FixKind::ImpossibleMarks);
-    }
+
+    // normalize_pieces: split impossible cluster stays in its pieces, no TagMoved
+    let split_bad = ["ก", "\u{0E34}", "\u{0E39}"]; // ก | ิ | ู
+    let (pieces_out, pieces_fixes) = normalize_pieces(&split_bad, o);
+    assert_eq!(pieces_out, split_bad);
+    assert_eq!(pieces_fixes.len(), 1, "{pieces_fixes:?}");
+    assert_eq!(pieces_fixes[0].kind, FixKind::ImpossibleMarks);
+
+    // Decomposed sara am (ํ + า) followed by an upper vowel is an impossible
+    // cluster (sara am + upper vowel): left verbatim after PDF decoding, even
+    // when drop_orphan_marks is on.
+    let drop_opts = Options::encoding_only().drop_orphan_marks(true);
+    let (pdf_out, pdf_fixes) = normalize_report("ก\u{0E4D}า\u{F885}", drop_opts);
+    assert_eq!(pdf_out, "ก\u{0E4D}า\u{0E34}");
+    assert!(pdf_fixes.iter().any(|f| f.kind == FixKind::PdfCode));
+    assert!(pdf_fixes.iter().any(|f| f.kind == FixKind::ImpossibleMarks));
+    assert!(!pdf_fixes.iter().any(|f| matches!(
+        f.kind,
+        FixKind::Reordered | FixKind::SaraAmComposed | FixKind::OrphanMarkRemoved
+    )));
+    assert!(matches!(normalize_with(&pdf_out, drop_opts), std::borrow::Cow::Borrowed(_)));
+
     // Correct Thai words must never trigger ImpossibleMarks.
     for good in ["ก็", "กิ่ง", "ปู่", "น้ำ", "ที่", "กุ้ง", "ฤๅ", "สิทธิ์", "พฺรหฺม"] {
         let (_, fixes) = normalize_report(good, o);

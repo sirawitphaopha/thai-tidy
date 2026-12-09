@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.3.0: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.3.1: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -702,6 +702,18 @@ assert_eq!(normalize_with(&once, o), once);
 
 ## 9. Version history
 
+### 0.3.1 (2026-12-09)
+
+Fixed
+
+- Impossible mark combinations on one consonant (such as `กิู` `ก่็` `กำุ`) are left as typed and reported only as `FixKind::ImpossibleMarks` (`Level::Unfixed`), no longer reordered
+- An ellipsis (`...` or `…`) before a clock time (`...10:30PM`, `…1PM`) is treated as a word boundary rather than a decimal point, keeping results identical across passes while still leaving `1.5pm` untouched
+
+Try-it page (web 0.1.5)
+
+- Switches for `trim_trailing_spaces` and `paiyan_spacing` (reading preset defaults from the crate), plus Thai and English descriptions for `TrailingSpace`, `PaiyanSpacing` and `ImpossibleMarks`, and a build check that fails if any `Options` switch or `FixKind` is missing from the page
+- The toolbar above the text stays on one row on every screen: it tightens first, then the secondary buttons show only their icons (the word stays as a tooltip and accessible name), down to icons only on the narrowest phones
+
 ### 0.3.0 (2026-12-09)
 
 New
@@ -711,6 +723,7 @@ New
 - `Options::paiyan_spacing` spaces `ฯลฯ` and `ฯ` the Royal Institute way while leaving `ฯพณฯ` untouched (`FixKind::PaiyanSpacing`, level `Sure`). Off in every preset
 - `normalize_pieces_changes` and `Change::apply_to_pieces` (with `Change::piece` and `Change::piece_byte_index`) for per-point fixes on tagged text
 - npm WebAssembly package in `bindings/npm/` (built with `node bindings/npm/build.mjs`, tested with `node --test`, excluded from crates.io)
+
 
 ### 0.2.0 (2026-12-09)
 

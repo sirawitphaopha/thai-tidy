@@ -49,9 +49,17 @@ fn every_mark_order_comes_back_in_the_standard_order() {
                             matches!(normalize_with(&canonical, o), Cow::Borrowed(_)),
                             "standard order changed: {canonical:?}"
                         );
+                        let impossible = b.is_some() && a.is_some();
                         for order in permutations(&marks) {
                             let typed: String = std::iter::once(c).chain(order).collect();
-                            assert_eq!(normalize_with(&typed, o), canonical, "typed {typed:?}");
+                            if impossible {
+                                assert!(
+                                    matches!(normalize_with(&typed, o), Cow::Borrowed(_)),
+                                    "impossible mark set changed: {typed:?}"
+                                );
+                            } else {
+                                assert_eq!(normalize_with(&typed, o), canonical, "typed {typed:?}");
+                            }
                             checked += 1;
                         }
                     }
