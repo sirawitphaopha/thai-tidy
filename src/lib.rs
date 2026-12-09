@@ -100,6 +100,7 @@ mod changes;
 mod options;
 mod pieces;
 mod report;
+mod search;
 mod style;
 
 // How the text is read and fixed.
@@ -118,6 +119,7 @@ pub use changes::{normalize_changes, Change};
 pub use options::Options;
 pub use pieces::normalize_pieces;
 pub use report::{Fix, FixKind, Level};
+pub use search::{find_all, search_key};
 pub use style::{Digits, Ellipsis, QuoteScope, Quotes, Yamok};
 
 /// Fix Thai encoding mistakes and space mai yamok (ๆ) the Royal Institute

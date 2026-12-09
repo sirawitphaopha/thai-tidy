@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.1.1: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.1.2: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -129,6 +129,26 @@ assert_eq!(changes[0].apply_to(text), "แม่กับลูกๆ \u{0E48}")
 ```
 
 The [try-it page](demo/) is built on this function.
+
+### search_key and find_all
+
+For searching, not for showing. `search_key` turns a text into one form so that two texts that look the same on screen compare equal, even when their characters differ underneath: `เเ` typed for `แ`, marks in the wrong order, invisible characters, odd or repeated spaces, mai yamok (ๆ) with or without spaces, Thai or Arabic digits, curly or straight quotes, `…` or `...`, upper or lower case. Words that really differ keep different keys.
+
+`find_all` searches a text by these keys and returns where each match sits in the text as typed, as byte ranges, so the range is ready for highlighting.
+
+```rust
+use thai_tidy::{find_all, search_key};
+
+assert_eq!(search_key("เเม่"), search_key("แม่"));
+assert_eq!(search_key("ตอนที่ ๑๒"), search_key("ตอนที่ 12"));
+assert_ne!(search_key("ไม่"), search_key("ไม้"));       // a different word stays different
+
+let title = "ดูแลเเม่ แล้วพาแม่ไปเที่ยว";
+let found: Vec<&str> = find_all(title, "แม่").into_iter().map(|r| &title[r]).collect();
+assert_eq!(found, ["เเม่", "แม่"]);                     // the misspelled one is found too
+```
+
+Good for a search box over file names or titles, finding repeated words in subtitles, or matching names typed by different people. The try-it page uses `find_all` for its search box.
 
 ### is_normalized and is_normalized_with
 
@@ -563,6 +583,13 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.1.2 (2026-12-09)
+
+New
+
+- `search_key` gives one form of a text for searching and comparing, so text typed with the wrong codes is still found; `find_all` finds a needle by these keys and returns the ranges in the text as typed
+- The try-it page has a search box built on `find_all`, with every hit framed in the text
 
 ### 0.1.1 (2026-12-09)
 

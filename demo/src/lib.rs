@@ -2,14 +2,14 @@
 //!
 //! No helper tools are needed: the page writes the text into a buffer it
 //! gets from [`input_buffer`], calls [`check`], and reads the answer (JSON)
-//! from [`output_ptr`]. No unsafe code: the only allow is for the
-//! `#[no_mangle]` names the page calls.
+//! from [`output_ptr`]. [`find`] searches the same way. No unsafe code: the
+//! only allow is for the `#[no_mangle]` names the page calls.
 
 use std::cell::RefCell;
 use std::fmt::Write as _;
 
 use thai_tidy::{
-    normalize_changes, Digits, Ellipsis, Level, Options, QuoteScope, Quotes, Yamok,
+    find_all, normalize_changes, Digits, Ellipsis, Level, Options, QuoteScope, Quotes, Yamok,
 };
 
 thread_local! {
@@ -57,6 +57,44 @@ pub extern "C" fn check(len: usize, flags: u32) -> usize {
         *o = answer;
         o.len()
     })
+}
+
+/// Find a needle in the text by their search keys. The input buffer holds
+/// the text (`text_len` bytes) followed by the needle (`needle_len` bytes).
+/// Returns the length of `{"hits":[[start, length], ...]}`, in characters.
+#[allow(unsafe_code)] // only for #[no_mangle]: the page finds the function by name
+#[no_mangle]
+pub extern "C" fn find(text_len: usize, needle_len: usize) -> usize {
+    let (text, needle) = INPUT.with(|b| {
+        let b = b.borrow();
+        let text = b.get(..text_len).unwrap_or_default();
+        let needle = b.get(text_len..text_len + needle_len).unwrap_or_default();
+        (String::from_utf8_lossy(text).into_owned(), String::from_utf8_lossy(needle).into_owned())
+    });
+    let answer = hits(&text, &needle);
+    OUTPUT.with(|o| {
+        let mut o = o.borrow_mut();
+        *o = answer;
+        o.len()
+    })
+}
+
+fn hits(text: &str, needle: &str) -> String {
+    let mut s = String::from("{\"hits\":[");
+    let mut chars_before = 0;
+    let mut counted_to = 0;
+    for (n, r) in find_all(text, needle).into_iter().enumerate() {
+        chars_before += text.get(counted_to..r.start).map_or(0, |t| t.chars().count());
+        let len = text.get(r.clone()).map_or(0, |t| t.chars().count());
+        if n > 0 {
+            s.push(',');
+        }
+        let _ = write!(s, "[{chars_before},{len}]");
+        chars_before += len;
+        counted_to = r.end;
+    }
+    s.push_str("]}");
+    s
 }
 
 fn options(flags: u32) -> Options {
@@ -148,6 +186,12 @@ mod tests {
         let a = answer("เเม่\n\"ไป\"", options(1 | (1 << 8) | (1 << 12)));
         assert!(a.starts_with("{\"fixed\":\"แม่\\n“ไป”\",\"changes\":["), "{a}");
         assert!(a.contains("\"k\":[\"DoubleSaraE\"]"), "{a}");
+    }
+
+    #[test]
+    fn hits_are_in_characters() {
+        assert_eq!(hits("ดูแลเเม่ แล้วพาแม่", "แม่"), "{\"hits\":[[4,4],[15,3]]}");
+        assert_eq!(hits("แม่", ""), "{\"hits\":[]}");
     }
 
     #[test]

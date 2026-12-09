@@ -128,6 +128,8 @@ for fix in &fixes {
 assert!(is_normalized("แม่น้ำ"));
 ```
 
+To search text that may be typed with the wrong codes, `search_key` gives one form for comparing (`เเม่` and `แม่` meet) and `find_all` returns where a needle sits in the text as typed.
+
 For a checker with a "fix this" button on every point, `normalize_changes` gives each change with the text it proposes. The try-it page in [`demo/`](demo/) is built on it: open `demo/index.html` in a browser, paste a novel, and fix point by point or all at once. Everything runs on your computer.
 
 ## Turning options on and off
@@ -199,6 +201,7 @@ One file per subject:
 | `src/style.rs` | The writing-style choices: mai yamok (ๆ), ellipsis, quotes, quote scope, digits |
 | `src/report.rs` | The repair report `Fix` `FixKind` and the three warning levels `Level` |
 | `src/changes.rs` | `normalize_changes` and `Change`: each change with the text it proposes |
+| `src/search.rs` | `search_key` and `find_all`: searching by one form of the text |
 | `src/pieces.rs` | `normalize_pieces`, for text the caller has cut into pieces at its tags |
 | `src/syllable.rs` | One Thai syllable and the standard order of its marks |
 | `src/old_pdf.rs` | Codes left by old Thai PDF fonts, and which groups to convert |
