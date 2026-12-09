@@ -26,15 +26,10 @@ Add it to the `Cargo.toml` of your program:
 
 ```toml
 [dependencies]
-thai-tidy = "0.1"
+thai-tidy = "0.2"
 ```
 
-Before it is on crates.io, point to a local folder instead:
-
-```toml
-[dependencies]
-thai-tidy = { path = "../thai-tidy" }
-```
+or run `cargo add thai-tidy`. The crate is on [crates.io](https://crates.io/crates/thai-tidy), with the API reference on [docs.rs](https://docs.rs/thai-tidy). Add `features = ["serde"]` to save `Options` and the repair report as JSON.
 
 ---
 

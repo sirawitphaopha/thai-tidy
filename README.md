@@ -2,7 +2,10 @@
 
 **English** | [ไทย](README.th.md)
 
-[![CI](https://github.com/sirawitphaopha/thai-tidy/actions/workflows/ci.yml/badge.svg)](https://github.com/sirawitphaopha/thai-tidy/actions/workflows/ci.yml)
+[![Rust](https://img.shields.io/github/actions/workflow/status/sirawitphaopha/thai-tidy/ci.yml?branch=main&logo=github&label=Rust)](https://github.com/sirawitphaopha/thai-tidy/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/thai-tidy?label=crates.io)](https://crates.io/crates/thai-tidy)
+[![docs](https://img.shields.io/docsrs/thai-tidy?label=docs)](https://docs.rs/thai-tidy)
+[![rust](https://img.shields.io/crates/msrv/thai-tidy?label=rust)](https://github.com/sirawitphaopha/thai-tidy/blob/main/Cargo.toml)
 
 **[Try it in your browser](https://sirawitphaopha.github.io/thai-tidy/demo/)**: paste any Thai text and see every repair, with nothing to install.
 

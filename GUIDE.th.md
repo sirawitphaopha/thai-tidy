@@ -26,15 +26,10 @@
 
 ```toml
 [dependencies]
-thai-tidy = "0.1"
+thai-tidy = "0.2"
 ```
 
-ถ้ายังไม่ได้ปล่อยขึ้น crates.io ให้ชี้ไปที่โฟลเดอร์ในเครื่องแทน
-
-```toml
-[dependencies]
-thai-tidy = { path = "../thai-tidy" }
-```
+หรือรัน `cargo add thai-tidy` · crate อยู่บน [crates.io](https://crates.io/crates/thai-tidy) และเอกสารอ้างอิงฟังก์ชันอยู่บน [docs.rs](https://docs.rs/thai-tidy) · ใส่ `features = ["serde"]` ถ้าจะเก็บ `Options` กับใบรายงานเป็น JSON
 
 ---
 

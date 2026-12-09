@@ -2,13 +2,16 @@
 
 [English](README.md) | **ไทย**
 
-[![CI](https://github.com/sirawitphaopha/thai-tidy/actions/workflows/ci.yml/badge.svg)](https://github.com/sirawitphaopha/thai-tidy/actions/workflows/ci.yml)
+[![Rust](https://img.shields.io/github/actions/workflow/status/sirawitphaopha/thai-tidy/ci.yml?branch=main&logo=github&label=Rust)](https://github.com/sirawitphaopha/thai-tidy/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/thai-tidy?label=crates.io)](https://crates.io/crates/thai-tidy)
+[![docs](https://img.shields.io/docsrs/thai-tidy?label=docs)](https://docs.rs/thai-tidy)
+[![rust](https://img.shields.io/crates/msrv/thai-tidy?label=rust)](https://github.com/sirawitphaopha/thai-tidy/blob/main/Cargo.toml)
 
 **[ลองเล่นในเบราว์เซอร์](https://sirawitphaopha.github.io/thai-tidy/demo/)** วางข้อความไทยแล้วเห็นทุกจุดที่แก้ ไม่ต้องติดตั้งอะไร
 
 ข้อความภาษาไทยหลายครั้งดูถูกต้องบนจอ แต่ตัวอักษรข้างในเก็บผิดลำดับ คนอ่านไม่มีทางรู้ แต่คอมพิวเตอร์ค้นหา เทียบ และเรียงลำดับไม่เจอ เช่น `เเม่` ที่พิมพ์ เ สองตัว ไม่ใช่คำว่า `แม่` และวรรณยุกต์ที่พิมพ์ก่อนสระทำให้ได้ข้อความคนละตัวกับคำที่ถูก `thai-tidy` จัดข้อความแบบนี้กลับเป็นลำดับมาตรฐาน และเลือกจัดรูปแบบการเขียนให้เป็นแบบเดียวกันทั้งเรื่องได้ เหมาะกับต้นฉบับนิยาย ซับไตเติล และชื่อไฟล์
 
-> ชื่อเดิมตอนพัฒนา `thai-text-fix` ยังไม่เคยปล่อยขึ้น crates.io
+> ชื่อเดิมตอนพัฒนา `thai-text-fix` ไม่ได้ปล่อยในชื่อนั้น
 
 ```rust
 use thai_tidy::{normalize, normalize_with, Options};
