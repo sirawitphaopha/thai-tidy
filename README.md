@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/sirawitphaopha/thai-tidy/actions/workflows/ci.yml/badge.svg)](https://github.com/sirawitphaopha/thai-tidy/actions/workflows/ci.yml)
 
-**[Try it in your browser](https://sirawitphaopha.github.io/thai-tidy/demo/)** — paste any Thai text and see every repair, with nothing to install.
+**[Try it in your browser](https://sirawitphaopha.github.io/thai-tidy/demo/)**: paste any Thai text and see every repair, with nothing to install.
 
 Thai text often looks perfect on screen while the characters underneath are in the wrong order. A reader never notices, but search, comparison and sorting quietly fail: `เเม่` typed with two `เ` is not the word `แม่`, and a tone mark typed before its vowel makes a different string from the correct one. `thai-tidy` puts such text back into the standard order, and can also tidy the writing style of a whole manuscript so it reads consistently. It is made for novels, subtitles and file names.
 
@@ -25,6 +25,12 @@ assert_eq!(
 The full guide, with every function, every option and the version history, is in [GUIDE.md](GUIDE.md).
 
 ## What's new
+
+**0.1.7**
+
+- A space between a time and AM or PM, `10:30PM` to `10:30 PM` (`space_before_am_pm`, on by default, can be turned off)
+- A time followed by AM or PM keeps its digits, so `10:30 PM` no longer becomes `๑๐:๓๐ PM`
+- A quote that nothing on its line could close is left as typed: dialogue that goes on to the next line no longer gets its closing mark turned into an opening one
 
 **0.1.6**
 
@@ -67,13 +73,13 @@ These mistakes look identical to the correct text but are stored differently. Te
 
 Thai fonts made before OpenType kept their lowered and shifted tone marks, and the forms of ญ and ฐ without their tails, in the private use area: Windows fonts from U+F700 to U+F71A, Mac fonts from U+F884 to U+F89E. Copy text out of a PDF that uses such a font and you get strange symbols where the tone marks should be. All 27 codes of each set are turned back into ordinary Thai letters.
 
-The table was checked entry by entry against two independent sources, HarfBuzz (`hb-ot-shaper-thai.cc`) and libthai (`thrend.c` with `thwchar.c`), and every entry agrees. The Macintosh set (U+F884 to U+F89E) is not included yet, because only one of the sources covers it.
+The table was checked entry by entry against two independent sources, HarfBuzz (`hb-ot-shaper-thai.cc`) and libthai (`thrend.c` with `thwchar.c`), and every entry agrees. The Macintosh set (U+F884 to U+F89E) was checked the same way against HarfBuzz and the Thai shaping notes at linux.thai.net, and all 27 entries agree.
 
 Some icon fonts use the same codes. Codes that sit next to each other (spaces between them are ignored) count as one group, and a group is converted only when it touches real Thai text, or when it holds a tail-less ญ or ฐ together with at least one more code. Two icons in an English sentence are therefore left alone. Turn the repair off with `fix_pdf_codes(false)`.
 
 ## Part 2: writing style
 
-Only one style choice is on by default: mai yamok (ๆ) spaced the Royal Institute way, with a space on both sides. Everything else is off until you turn it on. To leave the style completely alone, use `Options::encoding_only()`.
+Two style choices are on by default: mai yamok (ๆ) spaced the Royal Institute way, with a space on both sides, and a space between a time and AM or PM. Everything else is off until you turn it on. To leave the style completely alone, use `Options::encoding_only()`.
 
 | Option | What it does |
 | --- | --- |
@@ -91,7 +97,8 @@ Only one style choice is on by default: mai yamok (ๆ) spaced the Royal Institu
 | `tight_quotes(true)` | Removes the spaces just inside quotes, `“ ไปกัน ”` becomes `“ไปกัน”`. Spaces outside stay |
 | `quote_scope(QuoteScope::Text)` | Pairs quotes across lines, for one piece of dialogue that spans several lines such as one subtitle event. The default, `Line`, starts again on every line |
 | `digits(Digits::Arabic)` | Thai digits become Arabic digits |
-| `digits(Digits::Thai)` | Arabic digits become Thai digits. Digits inside English words or codes (`COVID-19`, `x265`, `1080p`) are left alone |
+| `digits(Digits::Thai)` | Arabic digits become Thai digits. Digits inside English words or codes (`COVID-19`, `x265`, `1080p`), and a time followed by AM or PM (`10:30 PM`), are left alone |
+| `space_before_am_pm` | **On by default.** A space between a time and AM or PM: `10:30PM` becomes `10:30 PM`, `9am` becomes `9 am`, `p.m.` works the same. Codes such as `x265pm` are left alone. Turn off with `space_before_am_pm(false)` |
 
 ### How curly quotes are worked out
 
@@ -101,8 +108,8 @@ A mark right after a number while no quote is open, as in `จอ 24"` or `5'10"
 
 Limits:
 
-- By default each line is paired on its own. Dialogue that opens on one line and closes on the next needs `quote_scope(QuoteScope::Text)`
-- A `'` at the start of an English word, as in `'90s` or `'cause`, cannot be told apart from an opening single quote and is treated as one
+- By default each line is paired on its own, and a mark that nothing on its line could close is left as typed instead of being turned by guess. Dialogue that opens on one line and closes on the next needs `quote_scope(QuoteScope::Text)` to be turned
+- A `'` at the start of an English word, as in `'90s` or `'cause`, cannot be told apart from an opening single quote, and is treated as one when another single quote follows on the line
 - The space remover keeps a space when removing it would leave a single quote between two English letters, because it would then read as an apostrophe
 
 ### The novel preset, `Options::novel()`
@@ -222,7 +229,7 @@ PROPTEST_CASES=50000 cargo test --release --all-features --test random
 cargo test --release --test speed -- --ignored --nocapture
 ```
 
-Latest run (2026-12-08): 117 tests and 59 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each. Three megabytes of clean text take 11 ms; text that needs repairs, 35 ms.
+Latest run (2026-12-09): 165 tests and 80 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each. Speed (measured 2026-12-08): three megabytes of clean text take 11 ms; text that needs repairs, 35 ms.
 
 ## How the code is laid out
 

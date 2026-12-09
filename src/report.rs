@@ -67,6 +67,8 @@ pub enum FixKind {
     QuoteSpacing,
     /// A digit was changed between Thai and Arabic.
     Digit,
+    /// A space was put between a time and AM or PM (`10:30PM` to `10:30 PM`).
+    AmPmSpace,
     /// An old PDF font code (U+F700 to U+F71A, or U+F884 to U+F89E from Mac
     /// fonts) was turned back into the Thai
     /// letter or mark it stands for.

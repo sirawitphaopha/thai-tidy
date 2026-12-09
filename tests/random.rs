@@ -22,6 +22,7 @@ const POOL: &[char] = &[
     '\u{00AD}', // soft hyphen
     '"', '\'', '\u{201C}', '\u{201D}', '\u{2018}', '\u{2019}', // quotes
     'a', 'b', 's', 'Z', '1', '9', // Latin and digits
+    'p', 'm', 'P', 'M', ':', // times with AM and PM
     '\u{F70A}', '\u{F705}', '\u{F701}', '\u{F718}', '\u{F70F}', // old PDF codes
     '\u{F88B}', '\u{F88C}', '\u{F885}', '\u{F89B}', '\u{F89E}', // the same from Mac fonts
     '\u{1F468}', '\u{1F469}', '\u{200D}', '\u{FE0F}', // emoji and the joiner
@@ -62,6 +63,8 @@ fn presets() -> Vec<Options> {
         Options::novel().drop_orphan_marks(true),
         Options::encoding_only().drop_orphan_marks(true),
         Options::new().drop_orphan_marks(true).fix_pdf_codes(false),
+        Options::encoding_only().space_before_am_pm(true).digits(Digits::Thai),
+        Options::novel().space_before_am_pm(false).digits(Digits::Arabic),
     ]
 }
 
@@ -179,10 +182,12 @@ proptest! {
         }
     }
 
-    /// Text with no Thai at all is never touched by the encoding fixes.
+    /// Text with no Thai at all is never touched by the encoding fixes or by
+    /// the Thai style rules. (The space before AM or PM is an English rule,
+    /// so it is turned off here.)
     #[test]
     fn latin_only_text_is_untouched(s in "[a-zA-Z0-9 .,!?\\n]{0,60}") {
-        let out = normalize_with(&s, Options::new());
+        let out = normalize_with(&s, Options::new().space_before_am_pm(false));
         prop_assert!(matches!(out, Cow::Borrowed(_)));
     }
 }

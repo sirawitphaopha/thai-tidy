@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.1.6: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.1.7: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -208,6 +208,7 @@ assert!(is_normalized_with("เด็กๆ", Options::encoding_only()));
 | `tight_quotes` spaces inside quotes removed | off | off | on | off |
 | `quote_scope` how far quotes pair | `Line` | `Line` | `Line` | `Line` |
 | `digits` digits | `Keep` | `Keep` | `Keep` | `Keep` |
+| `space_before_am_pm` space between a time and AM or PM | off | on | on | on |
 
 `Options::default()` is the same as `Options::new()`.
 
@@ -386,7 +387,7 @@ assert_eq!(normalize_with("ราคา \"100\" บาท", o), "ราคา �
 use thai_tidy::{normalize_with, Options, QuoteScope};
 
 let event = "\"ไปกัน\nเร็วเข้า\"";
-assert_eq!(normalize_with(event, Options::novel()), "“ไปกัน\nเร็วเข้า“");     // starts again on line two
+assert_eq!(normalize_with(event, Options::novel()), event);     // no partner on either line: left as typed
 let o = Options::novel().quote_scope(QuoteScope::Text);
 assert_eq!(normalize_with(event, o), "“ไปกัน\nเร็วเข้า”");
 ```
@@ -406,7 +407,7 @@ assert_eq!(normalize_with("“ ไปกัน ” เขาว่า", o), "“
 - `Digits::Thai` Arabic digits become Thai
 - `Digits::Keep` leaves them alone
 
-Digits that belong to an English word or a code, such as `x265`, `1080p`, `COVID-19` or `H.264`, are never converted.
+Digits that belong to an English word or a code, such as `x265`, `1080p`, `COVID-19` or `H.264`, are never converted, nor is a time followed by AM or PM (`10:30 PM`, `10:30PM`).
 
 ```rust
 use thai_tidy::{normalize_with, Digits, Options};
@@ -414,6 +415,18 @@ use thai_tidy::{normalize_with, Digits, Options};
 assert_eq!(normalize_with("พ.ศ. ๒๕๖๙", Options::new().digits(Digits::Arabic)), "พ.ศ. 2569");
 assert_eq!(normalize_with("ตอนที่ 12", Options::new().digits(Digits::Thai)), "ตอนที่ ๑๒");
 assert_eq!(normalize_with("COVID-19 ตอน 3", Options::new().digits(Digits::Thai)), "COVID-19 ตอน ๓");
+assert_eq!(normalize_with("นัด 10:30 PM", Options::new().digits(Digits::Thai)), "นัด 10:30 PM");
+```
+
+**`space_before_am_pm(bool)`** puts a space between a time and AM or PM, as English style guides write it. The letters stay as typed; `am` `pm` `a.m.` `p.m.` work in lower or upper case (not mixed, as `Am` is more likely a word). Only digits, `:` and `.` may stand in the time, so codes such as `x265pm` are left alone. On in every preset except `encoding_only()`, reported as `AmPmSpace`.
+
+```rust
+use thai_tidy::{normalize, normalize_with, Options};
+
+assert_eq!(normalize("นัด 10:30PM"), "นัด 10:30 PM");
+assert_eq!(normalize("ตื่น 9a.m."), "ตื่น 9 a.m.");
+assert_eq!(normalize("x265pm"), "x265pm");
+assert_eq!(normalize_with("10:30PM", Options::new().space_before_am_pm(false)), "10:30PM");
 ```
 
 ---
@@ -459,6 +472,7 @@ Every kind of repair has a level that says whether a person should look at it. A
 | `Quote` | Sure | A quotation mark changed | `"` to `“` |
 | `QuoteSpacing` | Sure | A space inside quotes removed | `“ ไป ”` to `“ไป”` |
 | `Digit` | Sure | A digit converted | `๑` to `1` |
+| `AmPmSpace` | Sure | A space put between a time and AM or PM | `10:30PM` to `10:30 PM` |
 | `TagMoved` | Check | A syllable cut by a tag had to be repaired, so it moved whole into its consonant's piece, or an ellipsis ran across a tag and now stands in the first piece (section 5) | |
 | `OrphanMarkRemoved` | Check | Only with `drop_orphan_marks`: a vowel or tone mark with no consonant in front was removed. It may have belonged to a lost letter | `่สวัสดี` to `สวัสดี` |
 | `OrphanMark` | Unfixed | A vowel or tone mark with no consonant in front | a tone mark at the start of a line, after a space, after a leading vowel |
@@ -629,25 +643,43 @@ The crate is `no_std`. It needs only `alloc` and depends on no other crate (exce
 - A leading vowel (เ แ โ ใ ไ) typed after its consonant is not repaired, because telling it apart from correct words such as "ชาวโลก" needs a dictionary
 - A doubled leading vowel (`โโ` `ใใ` `ไไ` `แแ`) and a mark with no consonant in front are not repaired, only reported as `Unfixed`
 - Misspelled words such as "อนุญาติ" are not repaired
-- By default quotes pair within each line. Dialogue that opens on one line and closes on another needs `QuoteScope::Text`
-- A `'` at the start of an English word, as in `'90s` or `'cause`, is counted as an opening single quote
+- By default quotes pair within each line. A mark that nothing on its line could close is left as typed, because which way it faces would be a guess. Dialogue that opens on one line and closes on another needs `QuoteScope::Text` to be turned
+- A `'` at the start of an English word, as in `'90s` or `'cause`, is counted as an opening single quote when another single quote follows on the line
 - The space remover keeps a space inside quotes when removing it would leave a single quote between two English letters
-- The Macintosh set of PDF codes (U+F884 to U+F89E) is not supported yet
 - A PDF code that is a lone tone mark with no Thai text beside it is not converted, because it cannot be told apart from an icon
 
 ```rust
 use thai_tidy::{normalize_with, Options};
 
-// the 'cause and '90s limit: counted as an opening quote, and the result stays stable
+// the 'cause and '90s limit: alone on the line it is left as typed,
+// with another single quote after it, it is counted as an opening quote
 let o = Options::novel();
-let once = normalize_with("the '90s songs", o).into_owned();
-assert_eq!(once, "the ‘90s songs");
+assert_eq!(normalize_with("the '90s songs", o), "the '90s songs");
+let once = normalize_with("the '90s and 'cause", o).into_owned();
+assert_eq!(once, "the ‘90s and ’cause");
 assert_eq!(normalize_with(&once, o), once);
 ```
 
 ---
 
 ## 9. Version history
+
+### 0.1.7 (2026-12-09)
+
+New
+
+- The option `space_before_am_pm` puts a space between a time and AM or PM (`10:30PM` to `10:30 PM`), reported as the new kind `FixKind::AmPmSpace`. On in `new()`, `novel()` and `subtitle()`, off in `encoding_only()`. It is the first rule that changes English text, so English-only text is no longer always left untouched by `new()`
+
+Fixed
+
+- A time followed by a space and AM or PM keeps its digits: `10:30 PM` used to become `๑๐:๓๐ PM` with Thai digits
+- README: the Mac PDF codes were still listed as not supported, though 0.1.5 added them
+- README: the test counts were those of 2026-12-08
+
+Try-it page (web 0.1.4)
+
+- A switch for the space before AM or PM; the presets come from the crate itself; old Mac PDF codes are shown as code points like the Windows ones
+- A quote that nothing within reach could close (the line, or the whole text with `QuoteScope::Text`) is left as typed when quotes are made curly. Dialogue going on to the next line used to get its closing mark turned into an opening one, reported as `Sure`. Straight quotes need no direction and are still made straight
 
 ### 0.1.6 (2026-12-09)
 

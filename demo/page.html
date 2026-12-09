@@ -334,7 +334,7 @@ const T = {
       fix_pdf_codes: "แปลงรหัส PDF เก่ากลับเป็นไทย", remove_invisible: "ลบอักขระล่องหน",
       drop_orphan_marks: "ลบสระ วรรณยุกต์ที่ไม่มีพยัญชนะนำ", unify_spaces: "ช่องว่างแปลกเป็นวรรคธรรมดา",
       collapse_spaces: "วรรคซ้อนเหลือวรรคเดียว", tight_quotes: "ลบวรรคด้านในคำพูด",
-      quote_scope: "คำพูดจับคู่ข้ามบรรทัด", spaced_dots: "อ่าน . . . เป็นจุดไข่ปลา", yamok: "ไม้ยมก", ellipsis: "จุดไข่ปลา", quotes: "เครื่องหมายคำพูด", digits: "ตัวเลข",
+      quote_scope: "คำพูดจับคู่ข้ามบรรทัด", spaced_dots: "อ่าน . . . เป็นจุดไข่ปลา", space_before_am_pm: "วรรคก่อน AM PM", yamok: "ไม้ยมก", ellipsis: "จุดไข่ปลา", quotes: "เครื่องหมายคำพูด", digits: "ตัวเลข",
     },
     choice: {
       yamok: ["ไม่แตะ", "เว้นวรรคแบบราชบัณฑิต"], ellipsis: ["ไม่แตะ", "… ตัวเดียว", "... จุดสามตัว"],
@@ -354,7 +354,7 @@ const T = {
       Space: "ช่องว่างแปลก (เช่น no-break space) เป็นวรรคธรรมดา หรือวรรคซ้อนเหลือวรรคเดียว",
       YamokSpacing: "เว้นวรรคไม้ยมกแบบราชบัณฑิต เว้นหน้าและหลัง",
       Ellipsis: "เขียนจุดไข่ปลาแบบที่เลือก", Quote: "เปลี่ยนเครื่องหมายคำพูดตามที่เลือก หรือหันตัวที่หันผิดด้าน",
-      QuoteSpacing: "ลบวรรคด้านในเครื่องหมายคำพูด", Digit: "เปลี่ยนตัวเลขตามที่เลือก",
+      QuoteSpacing: "ลบวรรคด้านในเครื่องหมายคำพูด", Digit: "เปลี่ยนตัวเลขตามที่เลือก", AmPmSpace: "เติมวรรคระหว่างเวลากับ AM PM",
       PdfCode: "รหัสฟอนต์ PDF เก่า (Windows U+F700 ถึง U+F71A หรือ Mac U+F884 ถึง U+F89E) แปลงกลับเป็นตัวไทย",
     },
   },
@@ -386,7 +386,7 @@ const T = {
       fix_pdf_codes: "Old PDF codes back to Thai", remove_invisible: "Remove invisible characters",
       drop_orphan_marks: "Remove marks with no consonant", unify_spaces: "Odd spaces made plain",
       collapse_spaces: "Repeated spaces made one", tight_quotes: "No spaces just inside quotes",
-      quote_scope: "Quotes pair across lines", spaced_dots: "Read . . . as an ellipsis", yamok: "Mai yamok (ๆ)", ellipsis: "Ellipsis", quotes: "Quotation marks", digits: "Digits",
+      quote_scope: "Quotes pair across lines", spaced_dots: "Read . . . as an ellipsis", space_before_am_pm: "Space before AM or PM", yamok: "Mai yamok (ๆ)", ellipsis: "Ellipsis", quotes: "Quotation marks", digits: "Digits",
     },
     choice: {
       yamok: ["Leave alone", "Royal Institute spacing"], ellipsis: ["Leave alone", "… one character", "... three dots"],
@@ -406,7 +406,7 @@ const T = {
       Space: "An odd space (a no-break space, for instance) made plain, or repeated spaces made one",
       YamokSpacing: "Mai yamok (ๆ) spaced the Royal Institute way, with a space on both sides",
       Ellipsis: "Ellipsis written the chosen way", Quote: "Quotation mark changed to the chosen style, or turned to face the right way",
-      QuoteSpacing: "Removed a space just inside quotation marks", Digit: "Digit changed to the chosen kind",
+      QuoteSpacing: "Removed a space just inside quotation marks", Digit: "Digit changed to the chosen kind", AmPmSpace: "A space put between a time and AM or PM",
       PdfCode: "An old PDF font code (Windows U+F700 to U+F71A, or Mac U+F884 to U+F89E) turned back into the Thai letter it stands for",
     },
   },
@@ -449,7 +449,10 @@ const undoStack = [];
 // they can never drift from Options::novel() and the others.
 const PRESET_NAMES = ["novel", "subtitle", "new", "encoding"];
 const PRESETS = Object.fromEntries(PRESET_NAMES.map((k) => [k, {}]));
-const BITS = ["fix_pdf_codes", "remove_invisible", "drop_orphan_marks", "unify_spaces", "collapse_spaces", "tight_quotes", "quote_scope", "spaced_dots"];
+const BITS = ["fix_pdf_codes", "remove_invisible", "drop_orphan_marks", "unify_spaces", "collapse_spaces", "tight_quotes", "quote_scope", "spaced_dots", "space_before_am_pm"];
+// Bits 8 to 15 hold the two-bit choices below, so later switches sit from bit 16.
+const BIT_POS = { space_before_am_pm: 16 };
+const bitOf = (k, i) => BIT_POS[k] ?? i;
 const TWO = { yamok: 8, ellipsis: 10, quotes: 12, digits: 14 };
 let opts = { ...PRESETS.novel };
 
@@ -502,14 +505,14 @@ async function loadWasm() {
 
 function unpack(f) {
   const o = {};
-  BITS.forEach((k, i) => { o[k] = (f >> i) & 1; });
+  BITS.forEach((k, i) => { o[k] = (f >> bitOf(k, i)) & 1; });
   for (const [k, shift] of Object.entries(TWO)) o[k] = (f >> shift) & 3;
   return o;
 }
 
 function flags() {
   let f = 0;
-  BITS.forEach((k, i) => { if (opts[k]) f |= 1 << i; });
+  BITS.forEach((k, i) => { if (opts[k]) f |= 1 << bitOf(k, i); });
   for (const [k, shift] of Object.entries(TWO)) f |= (opts[k] & 3) << shift;
   return f;
 }

@@ -1,7 +1,7 @@
 //! The quick look: could anything in this text need fixing at all?
 
 use crate::glyphs::{
-    is_double_quote, is_invisible, is_odd_space, is_single_quote, thai_digit_to_arabic, ELLIPSIS,
+    is_any_digit, is_double_quote, is_invisible, is_odd_space, is_single_quote, thai_digit_to_arabic, ELLIPSIS,
     YAMOK,
 };
 use crate::old_pdf::is_thai_pua;
@@ -33,6 +33,7 @@ pub(crate) fn needs_work(text: &str, o: Options) -> bool {
                 && (is_double_quote(c) || is_single_quote(c)))
             || (o.digits == Digits::Arabic && thai_digit_to_arabic(c).is_some())
             || (o.digits == Digits::Thai && c.is_ascii_digit())
+            || (o.space_before_am_pm && matches!(c, 'a' | 'A' | 'p' | 'P') && is_any_digit(prev))
             || (o.drop_orphan_marks && mark && !is_thai_consonant(base));
         if hit {
             return true;

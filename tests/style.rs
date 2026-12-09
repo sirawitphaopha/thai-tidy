@@ -89,6 +89,54 @@ fn every_preset_takes_every_option() {
     assert_eq!(with(novel, "ไป  \"มา\""), "ไป  \"มา\"");
 }
 
+// ---- AM and PM -----------------------------------------------------------------
+
+#[test]
+fn a_space_goes_between_a_time_and_am_or_pm() {
+    let o = Options::new();
+    assert_eq!(with(o, "นัด 10:30PM นะ"), "นัด 10:30 PM นะ");
+    assert_eq!(with(o, "ตื่น 9am"), "ตื่น 9 am");
+    assert_eq!(with(o, "10.30p.m. และ 7a.m."), "10.30 p.m. และ 7 a.m.");
+    assert_eq!(with(o, "๑๐:๓๐PM"), "๑๐:๓๐ PM");
+    // already spaced, nothing to do
+    assert!(is_normalized_with("นัด 10:30 PM นะ", o));
+    let (_, fixes) = normalize_report("10:30PM", o);
+    assert_eq!(fixes.len(), 1);
+    assert_eq!(fixes[0].kind, FixKind::AmPmSpace);
+    assert_eq!((fixes[0].char_index, fixes[0].char_len), (5, 2));
+}
+
+#[test]
+fn codes_and_words_that_only_look_like_am_or_pm_are_left_alone() {
+    let o = Options::new();
+    for text in ["x265pm", "H.264am", "10pmx", "10amp", "3apple", "COVID-19pm", "10:30PMS", ":30pm", "0Am", "9pM"] {
+        assert_eq!(with(o, text), text, "{text}");
+    }
+}
+
+#[test]
+fn space_before_am_pm_is_on_in_every_preset_but_encoding_only_and_can_be_turned_off() {
+    for o in [Options::new(), Options::novel(), Options::subtitle()] {
+        assert!(o.space_before_am_pm);
+        assert_eq!(with(o, "10PM"), "10 PM");
+    }
+    assert!(!Options::encoding_only().space_before_am_pm);
+    assert_eq!(with(Options::encoding_only(), "10PM"), "10PM");
+    assert_eq!(with(Options::novel().space_before_am_pm(false), "10PM"), "10PM");
+    assert_eq!(with(Options::encoding_only().space_before_am_pm(true), "10PM"), "10 PM");
+}
+
+#[test]
+fn a_time_before_am_or_pm_keeps_its_digits() {
+    let thai = Options::new().digits(Digits::Thai);
+    assert_eq!(with(thai, "นัด 10:30 PM นะ"), "นัด 10:30 PM นะ");
+    assert_eq!(with(thai, "นัด 10:30\u{00A0}p.m. นะ"), "นัด 10:30\u{00A0}p.m. นะ");
+    assert_eq!(with(thai, "นัด 10:30PM นะ"), "นัด 10:30 PM นะ");
+    // a time with no AM or PM after it still converts
+    assert_eq!(with(thai, "เวลา 10:30 น."), "เวลา ๑๐:๓๐ น.");
+    assert_eq!(with(thai, "ชั้น 3 amazing"), "ชั้น ๓ amazing");
+}
+
 #[test]
 fn default_and_new_are_the_same() {
     assert_eq!(Options::default(), Options::new());
@@ -184,9 +232,10 @@ fn wrong_way_curly_quotes_are_turned_around() {
 
 #[test]
 fn quote_pairs_restart_on_each_line() {
-    // An unclosed quote on one line must not flip every quote after it.
+    // An unclosed quote on one line must not flip every quote after it,
+    // and is itself left as typed.
     let o = Options::new().quotes(Quotes::Curly);
-    assert_eq!(with(o, "\"ไม่ปิด\n\"ใหม่\""), "“ไม่ปิด\n“ใหม่”");
+    assert_eq!(with(o, "\"ไม่ปิด\n\"ใหม่\""), "\"ไม่ปิด\n“ใหม่”");
 }
 
 #[test]
@@ -408,4 +457,26 @@ fn orphan_marks_make_text_not_normalized_only_when_dropping() {
     assert!(is_normalized_with("\u{0E34}กา", Options::new()));
     assert!(!is_normalized_with("\u{0E34}กา", drop_on()));
     assert!(is_normalized_with("กา", drop_on()));
+}
+
+// ---- Quotes with no partner ------------------------------------------------------
+
+#[test]
+fn a_quote_with_no_partner_in_reach_is_left_as_typed() {
+    let novel = Options::novel();
+    // dialogue that goes on to the next line: neither mark is turned the wrong way
+    let text = "\"ไปกัน\nเร็วเข้า\"";
+    assert_eq!(with(novel, text), text);
+    let (_, fixes) = normalize_report(text, novel);
+    assert!(fixes.iter().all(|f| f.kind != FixKind::Quote), "{fixes:?}");
+    // with the whole text as the reach, the two pair up
+    let across = novel.quote_scope(thai_tidy::QuoteScope::Text);
+    assert_eq!(with(across, text), "\u{201C}ไปกัน\n" .to_owned() + "เร็วเข้า\u{201D}");
+    // a pair on the line is still turned, a third mark with no partner is not
+    assert_eq!(with(novel, "\"ก\" และ \"ข"), "\u{201C}ก\u{201D} และ \"ข");
+    // single quotes the same; an apostrophe ahead is no partner
+    assert_eq!(with(novel, "'ไปกัน don't"), "'ไปกัน don\u{2019}t");
+    // straight quotes need no direction, so an unpaired curly one is still straightened
+    let straight = Options::new().quotes(Quotes::Straight);
+    assert_eq!(with(straight, "เร็วเข้า\u{201D}"), "เร็วเข้า\"");
 }

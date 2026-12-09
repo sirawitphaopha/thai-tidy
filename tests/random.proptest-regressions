@@ -14,3 +14,4 @@ cc 93c12e1c3b6edbfb9039a8850a38f8b081549c32fd0f79450c73969c884ac6f1 # shrinks to
 cc 494ecd862c088f64dc21beacdd824b3f06ff18c98d0d1dde1aef9617ef0f1728 # shrinks to s = "'a 'aก'"
 cc bc36f6562b54cecc5282b34088aea970d090be7e93007046e312234e187979a0 # shrinks to s = "ำ \u{f70a}"
 cc bd122c6b9c0ae6ca683bbffe5be5378573157429bf71407c920f0b9550d82d4c # shrinks to s = " ๆำ"
+cc e443efdba26cfcfe393bfafbf9f5344587c4b39d3e1ce73339a8125ea0e9e0a8 # shrinks to s = "0Am"

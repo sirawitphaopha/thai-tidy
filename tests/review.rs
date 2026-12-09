@@ -62,11 +62,15 @@ fn closing_quote_after_a_letter_still_closes() {
 
 #[test]
 fn word_initial_apostrophe_is_a_known_limit() {
-    // '90s and 'cause look exactly like an opening single quote. They are
-    // treated as one, and the result is still stable.
+    // '90s and 'cause look exactly like an opening single quote. With no
+    // quote after it on the line nothing could close it, so it is left as
+    // typed. With another single quote later on the line it is still taken
+    // as opening; either way the result is stable.
     let o = Options::novel();
-    assert_eq!(with(o, "the '90s songs"), "the ‘90s songs");
+    assert_eq!(with(o, "the '90s songs"), "the '90s songs");
     stable(o, "the '90s songs");
+    assert_eq!(with(o, "the '90s and 'cause"), "the ‘90s and ’cause");
+    stable(o, "the '90s and 'cause");
 }
 
 #[test]

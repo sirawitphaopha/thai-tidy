@@ -3,9 +3,9 @@
 //! spaces just inside them.
 
 use super::State;
-use crate::glyphs::{is_any_digit, is_double_quote, is_odd_space, is_single_quote, is_word_char};
+use crate::glyphs::{is_any_digit, is_double_quote, is_line_break, is_odd_space, is_single_quote, is_word_char};
 use crate::report::FixKind;
-use crate::style::Quotes;
+use crate::style::{QuoteScope, Quotes};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Role {
@@ -14,6 +14,10 @@ enum Role {
     Apostrophe,
     /// A foot or inch mark after a number (`5'10"`), not a quotation mark.
     Prime,
+    /// A quote that would open, but nothing within reach could close it,
+    /// such as dialogue that goes on to the next line. Which way it faces is
+    /// a guess, so curly quotes leave it as typed.
+    Unpaired,
 }
 
 /// Quotes are always paired (mai yamok needs the pairing); they are only
@@ -51,6 +55,9 @@ fn role_of(st: &mut State<'_>, double: bool, next: Option<char>) -> Role {
         if after_digit && !st.double_open {
             return Role::Prime; // 24" (inches)
         }
+        if !st.double_open && !has_partner(st, true) {
+            return Role::Unpaired;
+        }
         let r = if st.double_open { Role::Close } else { Role::Open };
         st.double_open = !st.double_open;
         return r;
@@ -64,6 +71,8 @@ fn role_of(st: &mut State<'_>, double: bool, next: Option<char>) -> Role {
         Role::Prime // 5'10 (feet)
     } else if letter_before && !word_after && !st.single_open {
         Role::Apostrophe // students', James'
+    } else if !st.single_open && !has_partner(st, false) {
+        Role::Unpaired
     } else {
         let r = if st.single_open { Role::Close } else { Role::Open };
         st.single_open = !st.single_open;
@@ -71,9 +80,29 @@ fn role_of(st: &mut State<'_>, double: bool, next: Option<char>) -> Role {
     }
 }
 
+/// Is there a quote further on, within the reach of a pair (the line, or
+/// the whole text with [`QuoteScope::Text`]), that could close the one at
+/// `st.i`? A single quote between two letters (`don't`) cannot.
+fn has_partner(st: &State<'_>, double: bool) -> bool {
+    let line_only = st.o.quote_scope == QuoteScope::Line;
+    let start = st.i + 1;
+    for (n, &c) in st.chars.get(start..).unwrap_or(&[]).iter().enumerate() {
+        if line_only && is_line_break(c) {
+            return false;
+        }
+        let k = start + n;
+        let between_letters = k.checked_sub(1).and_then(|p| st.chars.get(p)).is_some_and(|&p| is_word_char(p))
+            && st.chars.get(k + 1).is_some_and(|n| n.is_ascii_alphabetic());
+        if (double && is_double_quote(c)) || (!double && is_single_quote(c) && !between_letters) {
+            return true;
+        }
+    }
+    false
+}
+
 fn rewritten(quotes: Quotes, role: Role, double: bool, c: char) -> char {
     match (quotes, role, double) {
-        (Quotes::Keep, _, _) | (_, Role::Prime, _) => c,
+        (Quotes::Keep, _, _) | (_, Role::Prime, _) | (Quotes::Curly, Role::Unpaired, _) => c,
         (Quotes::Straight, _, true) => '"',
         (Quotes::Straight, _, false) => '\'',
         (Quotes::Curly, Role::Open, true) => '\u{201C}',

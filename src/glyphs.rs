@@ -30,12 +30,56 @@ pub(crate) fn is_any_digit(c: char) -> bool {
 /// Is the digit at `i` part of an English word or code such as `x265`,
 /// `1080p`, `COVID-19` or `H.264`? Such digits are never converted.
 pub(crate) fn in_latin_word(chars: &[char], i: usize) -> bool {
-    let part = |c: char| {
-        c.is_ascii_alphanumeric() || is_any_digit(c) || matches!(c, '-' | '_' | '.' | ':' | '/' | '+')
+    let left = chars.get(..i).unwrap_or(&[]).iter().rev().take_while(|&&c| is_code_part(c));
+    let right = chars.get(i + 1..).unwrap_or(&[]).iter().take_while(|&&c| is_code_part(c));
+    left.chain(right).any(|c| c.is_ascii_alphabetic()) || time_before_am_pm(chars, i)
+}
+
+/// Characters that hold an English word or code together.
+fn is_code_part(c: char) -> bool {
+    c.is_ascii_alphanumeric() || is_any_digit(c) || matches!(c, '-' | '_' | '.' | ':' | '/' | '+')
+}
+
+/// How many characters the AM or PM at `i` takes: `am` `pm` `a.m.` `p.m.`
+/// (`a.m` too), all lower case or all upper case (`Am` is more likely a
+/// word), with no letter or digit right after.
+pub(crate) fn am_pm_len(chars: &[char], i: usize) -> Option<usize> {
+    let at = |k: usize| chars.get(k).copied().unwrap_or('\0');
+    let first = at(i);
+    let m = if first.is_ascii_uppercase() { 'M' } else { 'm' };
+    if !matches!(first, 'a' | 'p' | 'A' | 'P') {
+        return None;
+    }
+    let len = if at(i + 1) == m {
+        2
+    } else if at(i + 1) == '.' && at(i + 2) == m {
+        if at(i + 3) == '.' { 4 } else { 3 }
+    } else {
+        return None;
     };
-    let left = chars.get(..i).unwrap_or(&[]).iter().rev().take_while(|&&c| part(c));
-    let right = chars.get(i + 1..).unwrap_or(&[]).iter().take_while(|&&c| part(c));
-    left.chain(right).any(|c| c.is_ascii_alphabetic())
+    (!at(i + len).is_ascii_alphanumeric()).then_some(len)
+}
+
+/// Is the digit at `i` part of a time followed by a space and AM or PM, as
+/// in `10:30 PM`? The time belongs to the English words after it.
+fn time_before_am_pm(chars: &[char], i: usize) -> bool {
+    let end = i + 1 + chars.get(i + 1..).unwrap_or(&[]).iter().take_while(|&&c| is_code_part(c)).count();
+    chars.get(end).is_some_and(|&c| c == ' ' || is_odd_space(c)) && am_pm_len(chars, end + 1).is_some()
+}
+
+/// Is the AM or PM at `i` written right after a time, as in `10:30PM`?
+/// Only digits, `:` and `.` may stand in the time, so a code such as
+/// `x265pm` does not count. Returns how many characters the AM or PM takes.
+pub(crate) fn am_pm_after_time(chars: &[char], i: usize) -> Option<usize> {
+    let before = chars.get(..i).unwrap_or(&[]);
+    let time = before.iter().rev().take_while(|&&c| is_any_digit(c) || c == ':' || c == '.').count();
+    let starts_with_digit = before.get(i - time).is_some_and(|&c| is_any_digit(c));
+    let before_time = i.checked_sub(time + 1).and_then(|k| before.get(k)).copied();
+    let joined_to_code = before_time.is_some_and(is_code_part);
+    if time == 0 || !starts_with_digit || joined_to_code || !before.last().is_some_and(|&c| is_any_digit(c)) {
+        return None;
+    }
+    am_pm_len(chars, i)
 }
 
 pub(crate) fn is_invisible(c: char) -> bool {

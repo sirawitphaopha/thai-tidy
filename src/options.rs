@@ -63,15 +63,23 @@ pub struct Options {
     /// the whole text passed in.
     pub quote_scope: QuoteScope,
     /// Which digits to use. Digits that are part of an English word or code
-    /// (`x265`, `1080p`, `COVID-19`) are never converted.
+    /// (`x265`, `1080p`, `COVID-19`) are never converted, nor is a time
+    /// followed by AM or PM (`10:30 PM`, `10:30PM`).
     pub digits: Digits,
+    /// Put a space between a time and AM or PM, as English style guides
+    /// write it: `10:30PM` becomes `10:30 PM`, `9am` becomes `9 am`, and
+    /// `a.m.` `p.m.` work the same. The letters are left as typed. Only
+    /// digits, `:` and `.` may stand in the time, so codes such as `x265pm`
+    /// are left alone. On in every preset except [`Options::encoding_only`].
+    pub space_before_am_pm: bool,
 }
 
 impl Options {
     /// The default: encoding fixes, plus mai yamok spaced the Royal
-    /// Institute way. Every other style choice is off.
+    /// Institute way and a space between a time and AM or PM. Every other
+    /// style choice is off.
     pub const fn new() -> Self {
-        Self::encoding_only().yamok(Yamok::Spaced)
+        Self::encoding_only().yamok(Yamok::Spaced).space_before_am_pm(true)
     }
 
     /// Encoding fixes only (old PDF codes included). Every style choice is
@@ -90,14 +98,15 @@ impl Options {
             tight_quotes: false,
             quote_scope: QuoteScope::Line,
             digits: Digits::Keep,
+            space_before_am_pm: false,
         }
     }
 
     /// A set for Thai fiction manuscripts: invisible characters removed,
     /// spaces made plain and single, ๆ spaced the Royal Institute way,
-    /// `...` written as `…`, curly quotes facing the right way, and no
-    /// spaces just inside quotes. Digits are left alone. Change any of these
-    /// with the builder methods.
+    /// `...` written as `…`, curly quotes facing the right way, no spaces
+    /// just inside quotes, and a space between a time and AM or PM. Digits
+    /// are left alone. Change any of these with the builder methods.
     pub const fn novel() -> Self {
         Options {
             fix_pdf_codes: true,
@@ -112,12 +121,14 @@ impl Options {
             tight_quotes: true,
             quote_scope: QuoteScope::Line,
             digits: Digits::Keep,
+            space_before_am_pm: true,
         }
     }
 
     /// A set for subtitles, one line at a time: invisible characters
-    /// removed, spaces made plain and single, and ๆ spaced the Royal
-    /// Institute way. Ellipses, quotes and digits are off, left to the
+    /// removed, spaces made plain and single, ๆ spaced the Royal Institute
+    /// way, and a space between a time and AM or PM. Ellipses, quotes and
+    /// digits are off, left to the
     /// team's own style; turn them on with the builder methods like in any
     /// other set. Quotes pair within one line.
     ///
@@ -142,6 +153,7 @@ impl Options {
             .unify_spaces(true)
             .collapse_spaces(true)
             .yamok(Yamok::Spaced)
+            .space_before_am_pm(true)
     }
 
     /// Turn old PDF font codes back into Thai, or not.
@@ -213,6 +225,12 @@ impl Options {
     /// Choose which digits to use.
     pub const fn digits(mut self, style: Digits) -> Self {
         self.digits = style;
+        self
+    }
+
+    /// Put a space between a time and AM or PM, or not.
+    pub const fn space_before_am_pm(mut self, on: bool) -> Self {
+        self.space_before_am_pm = on;
         self
     }
 }

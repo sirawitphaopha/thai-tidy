@@ -103,13 +103,15 @@ fn times_convert_unless_english_letters_touch_them() {
     assert_eq!(normalize_with("เวลา 10:30 น.", thai), "เวลา ๑๐:๓๐ น.");
     assert_eq!(normalize_with("10.30 น.", thai), "๑๐.๓๐ น.");
     // letters joined to the time make it a code: the whole block stays
-    assert_eq!(normalize_with("นัด 10:30PM นะ", thai), "นัด 10:30PM นะ");
-    assert_eq!(normalize_with("นัด 10:30am นะ", thai), "นัด 10:30am นะ");
-    stable(thai, "นัด 10:30PM นะ");
+    // (with the AM PM space off, so only the digits are looked at)
+    let thai_only = thai.space_before_am_pm(false);
+    assert_eq!(normalize_with("นัด 10:30PM นะ", thai_only), "นัด 10:30PM นะ");
+    assert_eq!(normalize_with("นัด 10:30am นะ", thai_only), "นัด 10:30am นะ");
+    stable(thai_only, "นัด 10:30PM นะ");
     // the other way the same: Thai digits joined to English letters stay
     let arabic = Options::new().digits(Digits::Arabic);
     assert_eq!(normalize_with("เวลา ๑๐:๓๐ น.", arabic), "เวลา 10:30 น.");
-    assert_eq!(normalize_with("๑๐:๓๐PM", arabic), "๑๐:๓๐PM");
+    assert_eq!(normalize_with("๑๐:๓๐PM", arabic.space_before_am_pm(false)), "๑๐:๓๐PM");
 }
 // ---- New in this round: pieces, warning levels, quote scope ---------------
 
@@ -123,8 +125,9 @@ fn quotes_can_pair_across_lines() {
     let o = Options::novel().quote_scope(QuoteScope::Text);
     assert_eq!(normalize_with(event, o), "“ไปกัน\nเร็วเข้า”");
     stable(o, event);
-    // The default still starts again on every line.
-    assert_eq!(novel("\"ลืมปิด\n\"ไป\" เขาว่า"), "“ลืมปิด\n“ไป” เขาว่า");
+    // The default still starts again on every line; a mark left open is
+    // left as typed instead of being turned by guess.
+    assert_eq!(novel("\"ลืมปิด\n\"ไป\" เขาว่า"), "\"ลืมปิด\n“ไป” เขาว่า");
 }
 
 // Review problem 8: a guess is reported differently from a certain fix.

@@ -1,7 +1,7 @@
-//! Ellipsis and digits.
+//! Ellipsis, digits, and the space before AM or PM.
 
 use super::State;
-use crate::glyphs::{arabic_digit_to_thai, in_latin_word, is_odd_space, thai_digit_to_arabic, ELLIPSIS};
+use crate::glyphs::{am_pm_after_time, arabic_digit_to_thai, in_latin_word, is_odd_space, thai_digit_to_arabic, ELLIPSIS};
 use crate::report::FixKind;
 use crate::style::{Digits, Ellipsis};
 
@@ -70,6 +70,26 @@ fn spaced_dots(st: &mut State<'_>) -> bool {
     }
     st.fix_range_joined(FixKind::Ellipsis, st.i, last);
     st.i = last + 1;
+    true
+}
+
+/// `10:30PM` written as `10:30 PM`: the space goes in, the letters stay as
+/// they were typed.
+pub(super) fn am_pm_space(st: &mut State<'_>, c: char) -> bool {
+    if !st.o.space_before_am_pm || !matches!(c, 'a' | 'A' | 'p' | 'P') {
+        return false;
+    }
+    let Some(len) = am_pm_after_time(&st.chars, st.i) else {
+        return false;
+    };
+    let from = st.here();
+    st.out.push(' ', from);
+    st.fix_range(FixKind::AmPmSpace, st.i, st.i + len - 1);
+    for _ in 0..len {
+        if let Some(ch) = st.peek(0) {
+            st.keep(ch);
+        }
+    }
     true
 }
 
