@@ -271,7 +271,8 @@ pub(crate) fn process(
     // Second pass. Each handler takes the character if it is its kind and
     // moves on; otherwise the character is copied as it is.
     while let Some(c) = st.peek(0) {
-        let taken = spacing::space(&mut st, c)
+        let taken = spacing::trailing_space(&mut st, c)
+            || spacing::space(&mut st, c)
             || spacing::line_break(&mut st, c)
             || thai::double_sara_e(&mut st, c);
         if taken {
@@ -279,6 +280,7 @@ pub(crate) fn process(
         }
         thai::note_repeated_leading_vowel(&mut st, c);
         let taken = spacing::yamok(&mut st, c)
+            || spacing::paiyan(&mut st, c)
             || symbols::ellipsis(&mut st, c)
             || quotes::quote(&mut st, c)
             || symbols::digit(&mut st, c)

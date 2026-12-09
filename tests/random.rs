@@ -5,13 +5,13 @@
 use proptest::prelude::*;
 use std::borrow::Cow;
 use thai_tidy::{
-    normalize_changes, normalize_pieces, normalize_report, normalize_with, Digits, Ellipsis, Level, Options, QuoteScope,
-    Quotes, Yamok,
+    normalize_changes, normalize_pieces, normalize_pieces_changes, normalize_report,
+    normalize_with, Digits, Ellipsis, FixKind, Level, Options, QuoteScope, Quotes, Yamok,
 };
 
 /// Characters that tend to break things, mixed with ordinary ones.
 const POOL: &[char] = &[
-    'ก', 'ข', 'น', 'ป', 'ม', 'ว', 'อ', 'ญ', 'ฐ', 'ฤ', // consonants
+    'ก', 'ข', 'น', 'ป', 'ม', 'ล', 'ว', 'อ', 'ญ', 'ฐ', 'ฤ', // consonants
     'เ', 'แ', 'โ', 'า', 'ำ', 'ะ', 'ๅ', // vowels that are letters
     '\u{0E31}', '\u{0E34}', '\u{0E35}', '\u{0E37}', '\u{0E38}', '\u{0E39}', '\u{0E3A}', '\u{0E47}',
     '\u{0E48}', '\u{0E49}', '\u{0E4A}', '\u{0E4B}', '\u{0E4C}', '\u{0E4D}', 'ๆ', 'ฯ', '๑',
@@ -65,6 +65,11 @@ fn presets() -> Vec<Options> {
         Options::new().drop_orphan_marks(true).fix_pdf_codes(false),
         Options::encoding_only().space_before_am_pm(true).digits(Digits::Thai),
         Options::novel().space_before_am_pm(false).digits(Digits::Arabic),
+        Options::novel().trim_trailing_spaces(true),
+        Options::encoding_only().trim_trailing_spaces(true),
+        Options::novel().paiyan_spacing(true),
+        Options::encoding_only().paiyan_spacing(true),
+        Options::subtitle().paiyan_spacing(true),
     ]
 }
 
@@ -187,6 +192,69 @@ proptest! {
             for f in &fixes {
                 prop_assert!(f.piece < pieces.len());
                 prop_assert!(pieces[f.piece].is_char_boundary(f.piece_byte_index));
+            }
+        }
+    }
+
+    /// `normalize_pieces_changes` matches `normalize_pieces`, and applying
+    /// every change from back to front with `apply_to_pieces` gives the full
+    /// fix.
+    #[test]
+    fn pieces_changes_match_pieces_and_apply_to_whole_fix(
+        s in text(),
+        cuts in proptest::collection::vec(0usize..40, 0..5),
+    ) {
+        let chars: Vec<char> = s.chars().collect();
+        let mut points: Vec<usize> = cuts.into_iter().map(|c| c.min(chars.len())).collect();
+        points.sort_unstable();
+        let mut pieces: Vec<String> = Vec::new();
+        let mut last = 0;
+        for p in points.into_iter().chain(std::iter::once(chars.len())) {
+            pieces.push(chars[last..p].iter().collect());
+            last = p;
+        }
+        let mut piece_of: Vec<usize> = Vec::new();
+        for (p, seg) in pieces.iter().enumerate() {
+            piece_of.extend(std::iter::repeat_n(p, seg.chars().count()));
+        }
+        for o in presets() {
+            let (out, changes) = normalize_pieces_changes(&pieces, o);
+            let (expected_pieces, _) = normalize_pieces(&pieces, o);
+            prop_assert_eq!(&out, &expected_pieces, "options {:?} pieces {:?}", o, pieces);
+
+            let mut rebuilt = pieces.clone();
+            for c in changes.iter().rev() {
+                rebuilt = c.apply_to_pieces(&rebuilt);
+                prop_assert_eq!(rebuilt.len(), pieces.len());
+            }
+            prop_assert_eq!(rebuilt.concat(), normalize_with(&s, o).into_owned(), "options {:?} pieces {:?} changes {:?}", o, pieces, changes);
+
+            for pair in changes.windows(2) {
+                prop_assert!(pair[0].byte_index + pair[0].byte_len <= pair[1].byte_index, "{:?}", changes);
+            }
+            for c in &changes {
+                prop_assert!(!c.fixes.is_empty(), "{:?}", c);
+                prop_assert!(c.piece < pieces.len());
+                prop_assert!(pieces[c.piece].is_char_boundary(c.piece_byte_index));
+                for f in &c.fixes {
+                    prop_assert!(
+                        f.char_index >= c.char_index
+                            && f.char_index + f.char_len <= c.char_index + c.char_len,
+                        "{:?} outside {:?}",
+                        f,
+                        c
+                    );
+                }
+                let spans_pieces = (c.char_index..c.char_index + c.char_len)
+                    .any(|k| piece_of.get(k).copied().unwrap_or(c.piece) != c.piece);
+                if spans_pieces && c.level() != Level::Unfixed {
+                    prop_assert!(
+                        c.fixes.iter().any(|f| f.kind == FixKind::TagMoved),
+                        "cross-piece change missing TagMoved: {:?} in {:?}",
+                        c,
+                        pieces
+                    );
+                }
             }
         }
     }

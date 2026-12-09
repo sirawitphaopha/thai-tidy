@@ -2,6 +2,7 @@
 //! and rules that look at the characters around it.
 
 pub(crate) const YAMOK: char = '\u{0E46}';
+pub(crate) const PAIYAN: char = '\u{0E2F}';
 pub(crate) const ELLIPSIS: char = '\u{2026}';
 pub(crate) const ZWJ: char = '\u{200D}';
 

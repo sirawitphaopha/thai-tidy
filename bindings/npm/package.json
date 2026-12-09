@@ -1,0 +1,39 @@
+{
+  "name": "thai-tidy",
+  "version": "0.3.0",
+  "description": "Fix Thai typing and encoding mistakes and optionally tidy writing style (WebAssembly)",
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs"
+    }
+  },
+  "files": [
+    "index.mjs",
+    "index.d.ts",
+    "dist/wasm.mjs",
+    "README.md",
+    "README.th.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  },
+  "keywords": [
+    "thai",
+    "normalization",
+    "unicode",
+    "text",
+    "typo",
+    "wasm"
+  ],
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sirawitphaopha/thai-tidy.git",
+    "directory": "bindings/npm"
+  }
+}

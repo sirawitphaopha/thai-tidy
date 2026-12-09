@@ -1,0 +1,29 @@
+[package]
+name = "thai-tidy-npm"
+version = "0.3.0"
+edition = "2021"
+publish = false
+description = "WebAssembly bridge for the thai-tidy npm package"
+license = "MIT OR Apache-2.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+thai-tidy = { path = "../.." }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# The exported C ABI functions need #[no_mangle], which Rust counts as unsafe;
+# each carries its own allow. No unsafe code anywhere else.
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

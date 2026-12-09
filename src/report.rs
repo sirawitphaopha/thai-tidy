@@ -51,14 +51,24 @@ pub enum FixKind {
     /// The same leading vowel twice in a row (`โโ` `ใใ` `ไไ` `แแ`). Left as
     /// it is. Level [`Level::Unfixed`].
     RepeatedLeadingVowel,
+    /// Marks on one consonant that cannot appear together in Thai (an upper
+    /// vowel with a lower vowel or phinthu, sara am with an upper or lower
+    /// vowel, or mai tai khu with a tone mark). Left as it is. Level
+    /// [`Level::Unfixed`].
+    ImpossibleMarks,
     /// Nikhahit + sara aa (`ํา`) was joined into sara am (`ำ`).
     SaraAmComposed,
     /// An invisible character such as a zero width space was removed.
     InvisibleRemoved,
     /// An odd space was made plain, or repeated spaces were collapsed.
     Space,
+    /// Spaces, tabs or look-alike spaces at a line end or the end of the text
+    /// were removed.
+    TrailingSpace,
     /// Spacing around mai yamok (ๆ) was changed.
     YamokSpacing,
+    /// Spacing around paiyannoi (ฯ) or paiyanyai (ฯลฯ) was changed.
+    PaiyanSpacing,
     /// An ellipsis was rewritten.
     Ellipsis,
     /// A quotation mark was changed.
@@ -89,7 +99,9 @@ impl FixKind {
             FixKind::ConflictingMarks | FixKind::TagMoved | FixKind::OrphanMarkRemoved => {
                 Level::Check
             }
-            FixKind::OrphanMark | FixKind::RepeatedLeadingVowel => Level::Unfixed,
+            FixKind::OrphanMark | FixKind::RepeatedLeadingVowel | FixKind::ImpossibleMarks => {
+                Level::Unfixed
+            }
             _ => Level::Sure,
         }
     }

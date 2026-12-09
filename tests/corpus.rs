@@ -179,3 +179,17 @@ fn clean_texts_come_back_untouched_with_every_preset() {
         }
     }
 }
+
+#[test]
+fn corpus_texts_have_no_impossible_marks() {
+    let o = Options::encoding_only();
+    for text in [NIRAT, MODERN] {
+        for line in text.lines() {
+            let (_, fixes) = normalize_report(line, o);
+            assert!(
+                fixes.iter().all(|f| f.kind != thai_tidy::FixKind::ImpossibleMarks),
+                "{line:?}: {fixes:?}"
+            );
+        }
+    }
+}

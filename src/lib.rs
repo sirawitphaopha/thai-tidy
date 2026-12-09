@@ -42,6 +42,8 @@
 //! | [`Options::quote_scope`] | Pair quotes within each line (default) or across the whole text |
 //! | [`Options::digits`] | Thai digits to Arabic, or Arabic to Thai (never inside `x265`, `COVID-19`, or `10:30 PM`) |
 //! | [`Options::space_before_am_pm`] | Puts a space between a clock time and AM or PM (on by default) |
+//! | [`Options::trim_trailing_spaces`] | Removes spaces, tabs and odd spaces at line ends and end of text (on in `subtitle`) |
+//! | [`Options::paiyan_spacing`] | Spaces `ฯลฯ` and `ฯ` the Royal Institute way (`ฯพณฯ` untouched) |
 //!
 //! [`Options::novel`] turns on a set that suits Thai fiction manuscripts,
 //! and [`Options::subtitle`] turns on a set for subtitles (one line at a
@@ -124,7 +126,7 @@ use engine::{needs_work, process};
 
 pub use changes::{normalize_changes, Change};
 pub use options::Options;
-pub use pieces::normalize_pieces;
+pub use pieces::{normalize_pieces, normalize_pieces_changes};
 pub use report::{Fix, FixKind, Level};
 pub use search::{find_all, find_all_with, search_key, search_key_with, SearchOptions};
 pub use style::{Digits, Ellipsis, QuoteScope, Quotes, Yamok};

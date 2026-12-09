@@ -71,6 +71,7 @@ pub(super) fn syllable(st: &mut State<'_>, c: char) -> bool {
         (res.duplicate, FixKind::DuplicateMark),
         (res.conflict, FixKind::ConflictingMarks),
         (res.reordered, FixKind::Reordered),
+        (res.impossible, FixKind::ImpossibleMarks),
     ] {
         if happened {
             st.fix_range(kind, start, start + res.consumed);

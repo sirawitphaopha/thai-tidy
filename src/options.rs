@@ -74,6 +74,15 @@ pub struct Options {
     /// numbers such as `1000pm` are left alone. On in every preset except
     /// [`Options::encoding_only`].
     pub space_before_am_pm: bool,
+    /// Remove spaces, tabs and look-alike spaces right before a line break or
+    /// at the very end of the text. On in [`Options::subtitle`], off in the
+    /// other presets.
+    pub trim_trailing_spaces: bool,
+    /// Space paiyanyai (`ฯลฯ`) and paiyannoi (`ฯ`) the Royal Institute way:
+    /// `ขนมฯลฯมากมาย` becomes `ขนม ฯลฯ มากมาย`, and `กรุงเทพ ฯ เป็นเมือง`
+    /// becomes `กรุงเทพฯ เป็นเมือง`. `ฯพณฯ` is never touched. Off in every
+    /// preset.
+    pub paiyan_spacing: bool,
 }
 
 impl Options {
@@ -101,6 +110,8 @@ impl Options {
             quote_scope: QuoteScope::Line,
             digits: Digits::Keep,
             space_before_am_pm: false,
+            trim_trailing_spaces: false,
+            paiyan_spacing: false,
         }
     }
 
@@ -124,6 +135,8 @@ impl Options {
             quote_scope: QuoteScope::Line,
             digits: Digits::Keep,
             space_before_am_pm: true,
+            trim_trailing_spaces: false,
+            paiyan_spacing: false,
         }
     }
 
@@ -156,6 +169,7 @@ impl Options {
             .collapse_spaces(true)
             .yamok(Yamok::Spaced)
             .space_before_am_pm(true)
+            .trim_trailing_spaces(true)
     }
 
     /// Turn old PDF font codes back into Thai, or not.
@@ -233,6 +247,20 @@ impl Options {
     /// Put a space between a time and AM or PM, or not.
     pub const fn space_before_am_pm(mut self, on: bool) -> Self {
         self.space_before_am_pm = on;
+        self
+    }
+
+    /// Remove spaces, tabs and look-alike spaces at line ends and the end of
+    /// the text, or not.
+    pub const fn trim_trailing_spaces(mut self, on: bool) -> Self {
+        self.trim_trailing_spaces = on;
+        self
+    }
+
+    /// Space paiyanyai (`ฯลฯ`) and paiyannoi (`ฯ`) the Royal Institute way,
+    /// or not.
+    pub const fn paiyan_spacing(mut self, on: bool) -> Self {
+        self.paiyan_spacing = on;
         self
     }
 }

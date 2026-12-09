@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.2.0: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.3.0: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -26,7 +26,7 @@ Add it to the `Cargo.toml` of your program:
 
 ```toml
 [dependencies]
-thai-tidy = "0.2"
+thai-tidy = "0.3"
 ```
 
 or run `cargo add thai-tidy`. The crate is on [crates.io](https://crates.io/crates/thai-tidy), with the API reference on [docs.rs](https://docs.rs/thai-tidy). Add `features = ["serde"]` to save `Options` and the repair report as JSON.
@@ -35,7 +35,7 @@ or run `cargo add thai-tidy`. The crate is on [crates.io](https://crates.io/crat
 
 ## 2. Functions
 
-There are eleven functions to call.
+There are twelve functions to call.
 
 | Function | What it does | Returns |
 | --- | --- | --- |
@@ -44,6 +44,7 @@ There are eleven functions to call.
 | `normalize_report(text, options)` | Repairs and lists every repair, in text order | The repaired text and the list of repairs |
 | `normalize_changes(text, options)` | Repairs and splits what changed into separate changes with proposed text | The repaired text and the list of changes |
 | `normalize_pieces(pieces, options)` | Repairs text the caller has cut into pieces at its tags (section 5) | Just as many pieces, and the list of repairs |
+| `normalize_pieces_changes(pieces, options)` | Repairs tagged pieces and splits what changed into per-point changes (section 5) | Just as many pieces, and the list of changes |
 | `is_normalized(text)` | Is the text already clean? (default settings) | true or false |
 | `is_normalized_with(text, options)` | Is the text already clean? (your settings) | true or false |
 | `search_key(text)` | Builds one canonical search form with the default search rules | The search key |
@@ -209,6 +210,8 @@ assert!(is_normalized_with("เด็กๆ", Options::encoding_only()));
 | `quote_scope` how far quotes pair | `Line` | `Line` | `Line` | `Line` |
 | `digits` digits | `Keep` | `Keep` | `Keep` | `Keep` |
 | `space_before_am_pm` space between a time and AM or PM | off | on | on | on |
+| `trim_trailing_spaces` trailing spaces at line ends removed | off | off | off | on |
+| `paiyan_spacing` spacing around `ฯ` and `ฯลฯ` | off | off | off | off |
 
 `Options::default()` is the same as `Options::new()`.
 
@@ -429,6 +432,26 @@ assert_eq!(normalize("x265pm"), "x265pm");
 assert_eq!(normalize_with("10:30PM", Options::new().space_before_am_pm(false)), "10:30PM");
 ```
 
+**`trim_trailing_spaces(bool)`** removes spaces, tabs and look-alike spaces right before a line break (`\n`, `\r\n`) or at the very end of the text, reported as `TrailingSpace`. On in `subtitle()`, off in the other presets. With `normalize_pieces`, spaces at the end of a piece followed by another piece on the same line are kept.
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+assert_eq!(normalize_with("ไปกัน  \nเร็วเข้า\t", Options::subtitle()), "ไปกัน\nเร็วเข้า");
+assert_eq!(normalize_with("เด็กๆ \n", Options::subtitle()), "เด็ก ๆ\n");
+```
+
+**`paiyan_spacing(bool)`** spaces paiyanyai (`ฯลฯ`) and paiyannoi (`ฯ`) the Royal Institute way, reported as `PaiyanSpacing`. `ฯลฯ` gets a space before and after (except at line/phrase edges), standalone `ฯ` attaches to the preceding word with a space after when followed by a word, and `ฯพณฯ` is never touched. Off in every preset.
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+let o = Options::new().paiyan_spacing(true);
+assert_eq!(normalize_with("ขนมฯลฯมากมาย", o), "ขนม ฯลฯ มากมาย");
+assert_eq!(normalize_with("กรุงเทพ ฯ เป็นเมือง", o), "กรุงเทพฯ เป็นเมือง");
+assert_eq!(normalize_with("ฯพณฯ นายกรัฐมนตรี", o), "ฯพณฯ นายกรัฐมนตรี");
+```
+
 ---
 
 ## 4. The repair report (Fix, FixKind and Level)
@@ -467,7 +490,9 @@ Every kind of repair has a level that says whether a person should look at it. A
 | `PdfCode` | Sure | An old PDF code converted | `ก` `U+F70A` to `ก่` |
 | `InvisibleRemoved` | Sure | An invisible character removed | a zero width space disappears |
 | `Space` | Sure | An odd space made plain, or repeated spaces collapsed | a no-break space becomes a space |
+| `TrailingSpace` | Sure | Spaces, tabs or look-alike spaces at a line end or end of text removed | `ไป  \n` to `ไป\n` |
 | `YamokSpacing` | Sure | Spacing around mai yamok (ๆ) changed | `เด็กๆชอบ` to `เด็ก ๆ ชอบ` |
+| `PaiyanSpacing` | Sure | Spacing around `ฯ` or `ฯลฯ` changed | `ขนมฯลฯมากมาย` to `ขนม ฯลฯ มากมาย` |
 | `Ellipsis` | Sure | An ellipsis rewritten | `...` to `…` |
 | `Quote` | Sure | A quotation mark changed | `"` to `“` |
 | `QuoteSpacing` | Sure | A space inside quotes removed | `“ ไป ”` to `“ไป”` |
@@ -477,6 +502,7 @@ Every kind of repair has a level that says whether a person should look at it. A
 | `OrphanMarkRemoved` | Check | Only with `drop_orphan_marks`: a vowel or tone mark with no consonant in front was removed. It may have belonged to a lost letter | `่สวัสดี` to `สวัสดี` |
 | `OrphanMark` | Unfixed | A vowel or tone mark with no consonant in front | a tone mark at the start of a line, after a space, after a leading vowel |
 | `RepeatedLeadingVowel` | Unfixed | A leading vowel typed twice | `โโ` `ใใ` `ไไ` `แแ` |
+| `ImpossibleMarks` | Unfixed | Marks on one consonant that cannot appear together in Thai (upper + lower vowel, sara am + upper/lower vowel, or mai tai khu + tone mark) | `กิู` `กิำ` `ก็่` |
 
 ```rust
 use thai_tidy::{normalize_report, FixKind, Level, Options};
@@ -541,6 +567,18 @@ assert_eq!(pieces, ["เด็ก ๆ ", "แม่", "ข\u{0E35}\u{0E49}"]);
 let (pieces, fixes) = normalize_pieces(&["ข", "\u{0E49}", "\u{0E35}"], Options::new());
 assert_eq!(pieces, ["ข\u{0E35}\u{0E49}", "", ""]);
 assert!(fixes.iter().any(|f| f.kind == FixKind::TagMoved));
+```
+
+To offer a per-point "fix this" button on tagged lines, use `normalize_pieces_changes` and `Change::apply_to_pieces`:
+
+```rust
+use thai_tidy::{normalize_pieces_changes, Options};
+
+let pieces = ["เด็กๆ", "เเม่"];
+let (fixed, changes) = normalize_pieces_changes(&pieces, Options::new());
+assert_eq!(fixed, ["เด็ก ๆ ", "แม่"]);
+assert_eq!(changes[1].piece, 1);
+assert_eq!(changes[1].apply_to_pieces(&pieces), ["เด็กๆ", "แม่"]);
 ```
 
 ---
@@ -663,6 +701,16 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.3.0 (2026-12-09)
+
+New
+
+- `Options::trim_trailing_spaces` removes spaces, tabs and look-alike spaces before line breaks and at the end of the text (`FixKind::TrailingSpace`, level `Sure`). On in `Options::subtitle()`, off in the other presets
+- `FixKind::ImpossibleMarks` (level `Unfixed`) reports marks on one consonant that cannot coexist in Thai (upper + lower vowel, sara am + upper/lower vowel, or mai tai khu + tone mark) without changing the text
+- `Options::paiyan_spacing` spaces `ฯลฯ` and `ฯ` the Royal Institute way while leaving `ฯพณฯ` untouched (`FixKind::PaiyanSpacing`, level `Sure`). Off in every preset
+- `normalize_pieces_changes` and `Change::apply_to_pieces` (with `Change::piece` and `Change::piece_byte_index`) for per-point fixes on tagged text
+- npm WebAssembly package in `bindings/npm/` (built with `node bindings/npm/build.mjs`, tested with `node --test`, excluded from crates.io)
 
 ### 0.2.0 (2026-12-09)
 

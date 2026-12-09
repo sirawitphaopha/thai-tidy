@@ -74,3 +74,17 @@ jobs:
         run: cargo test
       - name: The page still builds
         run: node demo/build.mjs
+
+  npm:
+    name: npm package (WebAssembly)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build the WebAssembly bundle
+        run: node bindings/npm/build.mjs
+      - name: Run Node tests
+        working-directory: bindings/npm
+        run: node --test

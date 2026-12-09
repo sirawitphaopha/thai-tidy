@@ -2,7 +2,7 @@
 
 [English](GUIDE.md) | **ไทย**
 
-คู่มือฉบับเต็มของ crate `thai-tidy` รุ่น 0.2.0 ฟังก์ชันทุกตัว ตัวเลือกทุกข้อ รายงานจุดที่แก้ และประวัติว่าแต่ละรุ่นเพิ่มอะไร
+คู่มือฉบับเต็มของ crate `thai-tidy` รุ่น 0.3.0 ฟังก์ชันทุกตัว ตัวเลือกทุกข้อ รายงานจุดที่แก้ และประวัติว่าแต่ละรุ่นเพิ่มอะไร
 
 ตัวอย่างโค้ดทุกชิ้นในไฟล์นี้ถูกรันเป็นข้อทดสอบทุกครั้งที่สั่ง `cargo test` ถ้าโค้ดเปลี่ยนจนตัวอย่างไม่ตรง ทดสอบจะฟ้องทันที
 
@@ -26,7 +26,7 @@
 
 ```toml
 [dependencies]
-thai-tidy = "0.2"
+thai-tidy = "0.3"
 ```
 
 หรือรัน `cargo add thai-tidy` · crate อยู่บน [crates.io](https://crates.io/crates/thai-tidy) และเอกสารอ้างอิงฟังก์ชันอยู่บน [docs.rs](https://docs.rs/thai-tidy) · ใส่ `features = ["serde"]` ถ้าจะเก็บ `Options` กับใบรายงานเป็น JSON
@@ -35,7 +35,7 @@ thai-tidy = "0.2"
 
 ## 2. ฟังก์ชัน
 
-crate นี้มีฟังก์ชันให้เรียก 11 ตัว
+crate นี้มีฟังก์ชันให้เรียก 12 ตัว
 
 | ฟังก์ชัน | ทำอะไร | คืนค่า |
 | --- | --- | --- |
@@ -44,6 +44,7 @@ crate นี้มีฟังก์ชันให้เรียก 11 ตั�
 | `normalize_report(ข้อความ, ตัวเลือก)` | แก้และบอกว่าแก้ตรงไหนบ้าง เรียงตามตำแหน่ง | ข้อความที่แก้แล้ว กับรายการจุดที่แก้ |
 | `normalize_changes(ข้อความ, ตัวเลือก)` | แก้และแยกจุดที่เปลี่ยนพร้อมข้อความเสนอแก้รายจุด | ข้อความที่แก้แล้ว กับรายการจุดเปลี่ยน |
 | `normalize_pieces(ท่อน, ตัวเลือก)` | แก้ข้อความที่ผู้เรียกตัดเป็นท่อนตรงแท็ก (หัวข้อ 5) | ท่อนจำนวนเท่าเดิม กับรายการจุดที่แก้ |
+| `normalize_pieces_changes(ท่อน, ตัวเลือก)` | แก้ท่อนที่มีแท็กและแยกจุดที่เปลี่ยนพร้อมข้อความเสนอแก้รายจุด (หัวข้อ 5) | ท่อนจำนวนเท่าเดิม กับรายการจุดเปลี่ยน |
 | `is_normalized(ข้อความ)` | เช็กว่าถูกอยู่แล้วไหม (ค่าเริ่มต้น) | จริง หรือ เท็จ |
 | `is_normalized_with(ข้อความ, ตัวเลือก)` | เช็กว่าถูกอยู่แล้วไหม (ตามตัวเลือก) | จริง หรือ เท็จ |
 | `search_key(ข้อความ)` | สร้างรูปกลางสำหรับค้นหาและเทียบด้วยกฎเริ่มต้น | กุญแจค้นหา |
@@ -209,6 +210,8 @@ assert!(is_normalized_with("เด็กๆ", Options::encoding_only()));
 | `quote_scope` ขอบเขตจับคู่คำพูด | `Line` | `Line` | `Line` | `Line` |
 | `digits` ตัวเลข | `Keep` | `Keep` | `Keep` | `Keep` |
 | `space_before_am_pm` วรรคระหว่างเวลากับ AM PM | ปิด | เปิด | เปิด | เปิด |
+| `trim_trailing_spaces` ลบวรรคท้ายบรรทัด | ปิด | ปิด | ปิด | เปิด |
+| `paiyan_spacing` จัดวรรค `ฯ` กับ `ฯลฯ` | ปิด | ปิด | ปิด | ปิด |
 
 `Options::default()` เท่ากับ `Options::new()`
 
@@ -429,6 +432,26 @@ assert_eq!(normalize("x265pm"), "x265pm");
 assert_eq!(normalize_with("10:30PM", Options::new().space_before_am_pm(false)), "10:30PM");
 ```
 
+**`trim_trailing_spaces(bool)`** ลบเว้นวรรค แท็บ และช่องว่างแปลกที่อยู่หน้าตัวขึ้นบรรทัด (`\n`, `\r\n`) และที่ท้ายข้อความทั้งก้อน รายงานเป็น `TrailingSpace` เปิดใน `subtitle()` ปิดในชุดค่าอื่น · กับ `normalize_pieces` จะไม่ลบวรรคท้ายท่อนที่มีท่อนอื่นตามมาในบรรทัดเดียวกัน
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+assert_eq!(normalize_with("ไปกัน  \nเร็วเข้า\t", Options::subtitle()), "ไปกัน\nเร็วเข้า");
+assert_eq!(normalize_with("เด็กๆ \n", Options::subtitle()), "เด็ก ๆ\n");
+```
+
+**`paiyan_spacing(bool)`** จัดวรรคไปยาลใหญ่ (`ฯลฯ`) และไปยาลน้อย (`ฯ`) แบบราชบัณฑิต รายงานเป็น `PaiyanSpacing` โดย `ฯลฯ` เว้นวรรคหน้าและหลัง (ยกเว้นต้นหรือท้ายประโยค) `ฯ` ตัวเดียวติดคำหน้าและเว้นหลังเมื่อตามด้วยคำ และไม่แตะ `ฯพณฯ` ปิดในทุกชุดค่า
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+let o = Options::new().paiyan_spacing(true);
+assert_eq!(normalize_with("ขนมฯลฯมากมาย", o), "ขนม ฯลฯ มากมาย");
+assert_eq!(normalize_with("กรุงเทพ ฯ เป็นเมือง", o), "กรุงเทพฯ เป็นเมือง");
+assert_eq!(normalize_with("ฯพณฯ นายกรัฐมนตรี", o), "ฯพณฯ นายกรัฐมนตรี");
+```
+
 ---
 
 ## 4. รายงานจุดที่แก้ (Fix และ FixKind)
@@ -467,7 +490,9 @@ assert_eq!(normalize_with("10:30PM", Options::new().space_before_am_pm(false)), 
 | `PdfCode` | Sure | แปลงรหัส PDF เก่า | `ก` `U+F70A` เป็น `ก่` |
 | `InvisibleRemoved` | Sure | ลบตัวล่องหน | zero width space หายไป |
 | `Space` | Sure | ช่องว่างแปลกหรือเว้นวรรคซ้อน | no-break space เป็นเว้นวรรค |
+| `TrailingSpace` | Sure | ลบวรรค แท็บ หรือช่องว่างแปลกท้ายบรรทัดหรือท้ายข้อความ | `ไป  \n` เป็น `ไป\n` |
 | `YamokSpacing` | Sure | ปรับวรรครอบไม้ยมก | `เด็กๆชอบ` เป็น `เด็ก ๆ ชอบ` |
+| `PaiyanSpacing` | Sure | ปรับวรรครอบ `ฯ` หรือ `ฯลฯ` | `ขนมฯลฯมากมาย` เป็น `ขนม ฯลฯ มากมาย` |
 | `Ellipsis` | Sure | แปลงจุดไข่ปลา | `...` เป็น `…` |
 | `Quote` | Sure | เปลี่ยนเครื่องหมายคำพูด | `"` เป็น `“` |
 | `QuoteSpacing` | Sure | ลบวรรคในคำพูด | `“ ไป ”` เป็น `“ไป”` |
@@ -477,6 +502,7 @@ assert_eq!(normalize_with("10:30PM", Options::new().space_before_am_pm(false)), 
 | `OrphanMarkRemoved` | Check | เฉพาะตอนเปิด `drop_orphan_marks` สระหรือวรรณยุกต์ที่ไม่มีพยัญชนะนำถูกลบ อาจเป็นของตัวอักษรที่หายไป | `่สวัสดี` เป็น `สวัสดี` |
 | `OrphanMark` | Unfixed | สระหรือวรรณยุกต์ที่ไม่มีพยัญชนะนำ | วรรณยุกต์ต้นบรรทัด หลังเว้นวรรค หลังสระหน้า |
 | `RepeatedLeadingVowel` | Unfixed | สระหน้าซ้ำ | `โโ` `ใใ` `ไไ` `แแ` |
+| `ImpossibleMarks` | Unfixed | สระหรือวรรณยุกต์ในพยางค์เดียวที่อยู่ด้วยกันไม่ได้ในภาษาไทย (สระบนคู่สระล่าง สระอำคู่สระบนหรือสระล่าง หรือไม้ไต่คู้คู่วรรณยุกต์) | `กิู` `กิำ` `ก็่` |
 
 ```rust
 use thai_tidy::{normalize_report, FixKind, Level, Options};
@@ -541,6 +567,18 @@ assert_eq!(pieces, ["เด็ก ๆ ", "แม่", "ข\u{0E35}\u{0E49}"]);
 let (pieces, fixes) = normalize_pieces(&["ข", "\u{0E49}", "\u{0E35}"], Options::new());
 assert_eq!(pieces, ["ข\u{0E35}\u{0E49}", "", ""]);
 assert!(fixes.iter().any(|f| f.kind == FixKind::TagMoved));
+```
+
+ถ้าอยากทำปุ่มแก้ทีละจุดบนบรรทัดที่มีแท็ก ใช้ `normalize_pieces_changes` คู่กับ `Change::apply_to_pieces`
+
+```rust
+use thai_tidy::{normalize_pieces_changes, Options};
+
+let pieces = ["เด็กๆ", "เเม่"];
+let (fixed, changes) = normalize_pieces_changes(&pieces, Options::new());
+assert_eq!(fixed, ["เด็ก ๆ ", "แม่"]);
+assert_eq!(changes[1].piece, 1);
+assert_eq!(changes[1].apply_to_pieces(&pieces), ["เด็กๆ", "แม่"]);
 ```
 
 ---
@@ -663,6 +701,16 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. ประวัติรุ่น
+
+### 0.3.0 (2026-12-09)
+
+ของใหม่
+
+- ตัวเลือก `trim_trailing_spaces` ลบวรรค แท็บ และช่องว่างแปลกหน้าตัวขึ้นบรรทัดและท้ายข้อความ (`FixKind::TrailingSpace` ระดับ `Sure`) เปิดใน `Options::subtitle()` ปิดในชุดค่าอื่น
+- `FixKind::ImpossibleMarks` (ระดับ `Unfixed`) รายงานสระหรือวรรณยุกต์ในพยางค์เดียวที่อยู่ด้วยกันไม่ได้ในภาษาไทย (สระบนคู่สระล่าง สระอำคู่สระบนหรือสระล่าง หรือไม้ไต่คู้คู่วรรณยุกต์) โดยไม่แก้ข้อความ
+- ตัวเลือก `paiyan_spacing` จัดวรรค `ฯลฯ` และ `ฯ` แบบราชบัณฑิต โดยไม่แตะ `ฯพณฯ` (`FixKind::PaiyanSpacing` ระดับ `Sure`) ปิดในทุกชุดค่า
+- `normalize_pieces_changes` และ `Change::apply_to_pieces` (พร้อมช่อง `piece` กับ `piece_byte_index` บน `Change`) สำหรับปุ่มแก้ทีละจุดบนข้อความที่มีแท็ก
+- แพ็กเกจ npm แบบ WebAssembly ใน `bindings/npm/` (สร้างด้วย `node bindings/npm/build.mjs` ทดสอบด้วย `node --test` และกันออกจาก crates.io)
 
 ### 0.2.0 (2026-12-09)
 

@@ -100,6 +100,8 @@ pub(crate) struct ClusterResult {
     /// vowels); the last one was kept. This is a guess.
     pub conflict: bool,
     pub composed: bool,
+    /// Marks on this consonant cannot coexist in Thai (reported only).
+    pub impossible: bool,
 }
 
 impl ClusterResult {
@@ -166,6 +168,15 @@ pub(crate) fn rebuild_cluster(rest: &[char], out: &mut String) -> ClusterResult 
         seen_order.remove(Slot::Nikhahit);
         res.duplicate = true;
     }
+
+    let has_above = slots[Slot::Above as usize].is_some();
+    let has_below =
+        slots[Slot::Below as usize].is_some() || slots[Slot::Phinthu as usize].is_some();
+    let maitaikhu_with_tone =
+        slots[Slot::Above as usize] == Some('\u{0E47}') && slots[Slot::Tone as usize].is_some();
+    res.impossible = (has_above && has_below)
+        || (has_am && (has_above || has_below))
+        || maitaikhu_with_tone;
 
     res.reordered = am_before_marks || seen_order.out_of_order();
     for m in slots.iter().flatten() {

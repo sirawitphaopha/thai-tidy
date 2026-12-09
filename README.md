@@ -29,6 +29,14 @@ The full guide, with every function, every option and the version history, is in
 
 ## What's new
 
+**0.3.0**
+
+- `trim_trailing_spaces`: removes trailing spaces, tabs and odd spaces at line ends and the end of the text (on in `Options::subtitle()`, `FixKind::TrailingSpace`)
+- `FixKind::ImpossibleMarks` (`Level::Unfixed`): reports incompatible Thai mark combinations (`กิู` `กิำ` `ก็่`) without modifying text
+- `paiyan_spacing`: Royal Institute spacing for `ฯลฯ` and `ฯ`, leaving `ฯพณฯ` untouched (off by default, `FixKind::PaiyanSpacing`)
+- `normalize_pieces_changes` and `Change::apply_to_pieces` for per-point fixes on tagged lines
+- npm WebAssembly package in `bindings/npm/`
+
 **0.2.0**
 
 - Some results differ from 0.1.x; the guide lists them in section 9 under 0.2.0
@@ -114,6 +122,8 @@ Two style choices are on by default: mai yamok (ๆ) spaced the Royal Institute 
 | `digits(Digits::Arabic)` | Thai digits become Arabic digits |
 | `digits(Digits::Thai)` | Arabic digits become Thai digits. Digits inside English words or codes (`COVID-19`, `x265`, `1080p`), and a time followed by AM or PM (`10:30 PM`), are left alone |
 | `space_before_am_pm` | **On by default.** A space between a time and AM or PM: `10:30PM` becomes `10:30 PM`, `9am` becomes `9 am`, `p.m.` works the same. Only a real clock time counts, so codes such as `x265pm` and numbers such as `1000pm` are left alone. Turn off with `space_before_am_pm(false)` |
+| `trim_trailing_spaces` | Removes spaces, tabs and odd spaces before line breaks and at the end of the text. On in `Options::subtitle()`, off in other presets |
+| `paiyan_spacing` | Spaces `ฯลฯ` and `ฯ` the Royal Institute way (`ขนม ฯลฯ มากมาย`, `กรุงเทพฯ เป็นเมือง`); `ฯพณฯ` is never touched. Off by default |
 
 ### How curly quotes are worked out
 
@@ -244,7 +254,7 @@ PROPTEST_CASES=50000 cargo test --release --all-features --test random
 cargo test --release --test speed -- --ignored --nocapture
 ```
 
-Latest run (2026-12-09): 174 tests and 80 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each. Speed (measured 2026-12-08): three megabytes of clean text take 11 ms; text that needs repairs, 35 ms.
+Latest run (2026-12-09): 182 tests and 88 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each. Speed (measured 2026-12-08): three megabytes of clean text take 11 ms; text that needs repairs, 35 ms.
 
 ## How the code is laid out
 
@@ -256,18 +266,19 @@ One file per subject:
 | `src/options.rs` | `Options` and its three presets |
 | `src/style.rs` | The writing-style choices: mai yamok (ๆ), ellipsis, quotes, quote scope, digits |
 | `src/report.rs` | The repair report `Fix` `FixKind` and the three warning levels `Level` |
-| `src/changes.rs` | `normalize_changes` and `Change`: each change with the text it proposes |
+| `src/changes/` | `normalize_changes` and `Change` (`mod.rs`), plus span grouping (`build.rs`) |
 | `src/search.rs` | `search_key` and `find_all` (and the `_with` forms with `SearchOptions`): searching by one form of the text |
-| `src/pieces.rs` | `normalize_pieces`, for text the caller has cut into pieces at its tags |
+| `src/pieces.rs` | `normalize_pieces` and `normalize_pieces_changes`, for text cut into pieces at its tags |
 | `src/syllable.rs` | One Thai syllable and the standard order of its marks |
 | `src/old_pdf.rs` | Codes left by old Thai PDF fonts, and which groups to convert |
 | `src/glyphs.rs` | What kind of character this is (space, quote, digit, emoji), and rules that look at its neighbours |
 | `src/engine/mod.rs` | Reads the text one character at a time and hands each to the file for its kind |
 | `src/engine/scan.rs` | A quick look at whether anything needs repairing, so clean text goes back without a copy |
-| `src/engine/spacing.rs` | Spaces, line breaks and the spacing around mai yamok (ๆ) |
+| `src/engine/spacing.rs` | Spaces, trailing spaces, line breaks and the spacing around mai yamok (ๆ) and paiyan (ฯ) |
 | `src/engine/quotes.rs` | Quotation marks: opening, closing, apostrophes, feet and inches |
 | `src/engine/symbols.rs` | Ellipsis and digits |
 | `src/engine/thai.rs` | Thai syllables, `เเ` for `แ`, stray marks, doubled leading vowels |
+| `bindings/npm/` | JavaScript/TypeScript WebAssembly package (built with `node bindings/npm/build.mjs`) |
 
 ## Related work
 

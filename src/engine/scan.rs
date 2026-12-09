@@ -1,8 +1,8 @@
 //! The quick look: could anything in this text need fixing at all?
 
 use crate::glyphs::{
-    is_any_digit, is_double_quote, is_invisible, is_odd_space, is_single_quote, thai_digit_to_arabic, ELLIPSIS,
-    YAMOK,
+    is_any_digit, is_double_quote, is_invisible, is_line_break, is_odd_space, is_single_quote,
+    thai_digit_to_arabic, ELLIPSIS, PAIYAN, YAMOK,
 };
 use crate::old_pdf::is_thai_pua;
 use crate::style::{Digits, Ellipsis, Quotes, Yamok};
@@ -25,7 +25,11 @@ pub(crate) fn needs_work(text: &str, o: Options) -> bool {
             || (o.remove_invisible && is_invisible(c))
             || (o.unify_spaces && is_odd_space(c))
             || (o.collapse_spaces && c == ' ' && prev == ' ')
+            || (o.trim_trailing_spaces
+                && is_line_break(c)
+                && (prev == ' ' || prev == '\t' || is_odd_space(prev)))
             || (o.yamok != Yamok::Keep && c == YAMOK)
+            || (o.paiyan_spacing && c == PAIYAN)
             || (o.ellipsis == Ellipsis::Char && c == '.' && dots >= 2)
             || (o.ellipsis == Ellipsis::Dots && c == ELLIPSIS)
             || (o.spaced_dots && c == '.' && (prev == ' ' || is_odd_space(prev)))
@@ -44,6 +48,9 @@ pub(crate) fn needs_work(text: &str, o: Options) -> bool {
         }
         dots = if c == '.' { dots + 1 } else { 0 };
         prev = c;
+    }
+    if o.trim_trailing_spaces && (prev == ' ' || prev == '\t' || is_odd_space(prev)) {
+        return true;
     }
     if !thai_marks {
         return false;

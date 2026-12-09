@@ -1,0 +1,177 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  normalize,
+  normalizeReport,
+  normalizeChanges,
+  normalizePieces,
+  normalizePiecesChanges,
+  searchKey,
+  findAll,
+} from "../index.mjs";
+
+test("README main examples match the Rust crate", () => {
+  assert.equal(normalize("เเม่"), "แม่");
+  assert.equal(normalize("Hello น้ำ"), "Hello น้ำ");
+  assert.equal(normalize("เด็กๆชอบ"), "เด็ก ๆ ชอบ");
+  assert.equal(
+    normalize('" ไปๆ มาๆ... "  เขาว่า', { preset: "novel" }),
+    "“ไป ๆ มา ๆ…” เขาว่า",
+  );
+  assert.equal(normalize("น\u{0E33}\u{0E49}"), "น\u{0E49}\u{0E33}");
+  assert.equal(normalize("ข\u{0E49}\u{0E35}"), "ข\u{0E35}\u{0E49}");
+  assert.equal(normalize("น\u{0E49}\u{0E4D}\u{0E32}"), "น\u{0E49}\u{0E33}");
+});
+
+test("all four presets work", () => {
+  assert.equal(normalize("เด็กๆ  \"ไป\"...", { preset: "encodingOnly" }), "เด็กๆ  \"ไป\"...");
+  assert.equal(normalize("เด็กๆ  \"ไป\"...", { preset: "new" }), "เด็ก ๆ  \"ไป\"...");
+  assert.equal(normalize("เด็กๆ  \"ไป\"...", { preset: "novel" }), "เด็ก ๆ “ไป”…");
+  assert.equal(normalize("เด็กๆ  \"ไป\"...  \n", { preset: "subtitle" }), "เด็ก ๆ \"ไป\"...\n");
+});
+
+test("every option can be toggled on and off", () => {
+  assert.equal(normalize("ก\u{F70A}", { fixPdfCodes: true }), "ก\u{0E48}");
+  assert.equal(normalize("ก\u{F70A}", { fixPdfCodes: false }), "ก\u{F70A}");
+
+  assert.equal(normalize("แม่\u{200B}น้ำ", { removeInvisible: true }), "แม่น้ำ");
+  assert.equal(normalize("แม่\u{200B}น้ำ", { removeInvisible: false }), "แม่\u{200B}น้ำ");
+
+  assert.equal(normalize("\u{0E34}กา", { dropOrphanMarks: true }), "กา");
+  assert.equal(normalize("\u{0E34}กา", { dropOrphanMarks: false }), "\u{0E34}กา");
+
+  assert.equal(normalize("แม่\u{00A0}น้ำ", { unifySpaces: true }), "แม่ น้ำ");
+  assert.equal(normalize("แม่\u{00A0}น้ำ", { unifySpaces: false }), "แม่\u{00A0}น้ำ");
+
+  assert.equal(normalize("ไป   กัน", { collapseSpaces: true }), "ไป กัน");
+  assert.equal(normalize("ไป   กัน", { collapseSpaces: false }), "ไป   กัน");
+
+  assert.equal(normalize("เด็กๆชอบ", { yamok: "spaced" }), "เด็ก ๆ ชอบ");
+  assert.equal(normalize("เด็กๆชอบ", { yamok: "keep" }), "เด็กๆชอบ");
+
+  assert.equal(normalize("รอ...", { ellipsis: "char" }), "รอ…");
+  assert.equal(normalize("รอ…", { ellipsis: "dots" }), "รอ...");
+  assert.equal(normalize("รอ...", { ellipsis: "keep" }), "รอ...");
+
+  assert.equal(normalize("รอ. . .", { spacedDots: true }), "รอ...");
+  assert.equal(normalize("รอ. . .", { spacedDots: false }), "รอ. . .");
+
+  assert.equal(normalize('"ไป"', { quotes: "curly" }), "“ไป”");
+  assert.equal(normalize("“ไป”", { quotes: "straight" }), '"ไป"');
+  assert.equal(normalize('"ไป"', { quotes: "keep" }), '"ไป"');
+
+  assert.equal(normalize('" ไป "', { tightQuotes: true }), '"ไป"');
+  assert.equal(normalize('" ไป "', { tightQuotes: false }), '" ไป "');
+
+  assert.equal(
+    normalize('"ไป\nมา"', { quotes: "curly", quoteScope: "text" }),
+    "“ไป\nมา”",
+  );
+  assert.equal(
+    normalize('"ไป\nมา"', { quotes: "curly", quoteScope: "line" }),
+    '"ไป\nมา"',
+  );
+
+  assert.equal(normalize("ตอนที่ ๑๒", { digits: "arabic" }), "ตอนที่ 12");
+  assert.equal(normalize("ตอนที่ 12", { digits: "thai" }), "ตอนที่ ๑๒");
+  assert.equal(normalize("ตอนที่ 12", { digits: "keep" }), "ตอนที่ 12");
+
+  assert.equal(normalize("10:30PM", { spaceBeforeAmPm: true }), "10:30 PM");
+  assert.equal(normalize("10:30PM", { spaceBeforeAmPm: false }), "10:30PM");
+
+  assert.equal(normalize("ไป  \n", { trimTrailingSpaces: true }), "ไป\n");
+  assert.equal(normalize("ไป  \n", { trimTrailingSpaces: false }), "ไป  \n");
+
+  assert.equal(normalize("ขนมฯลฯมากมาย", { paiyanSpacing: true }), "ขนม ฯลฯ มากมาย");
+  assert.equal(normalize("ขนมฯลฯมากมาย", { paiyanSpacing: false }), "ขนมฯลฯมากมาย");
+});
+
+test("normalizeReport and normalizeChanges return structured results", () => {
+  const rep = normalizeReport("เเม\u{0E48}\u{0E49}", { preset: "encodingOnly" });
+  assert.equal(rep.fixed, "แม\u{0E49}");
+  assert.equal(rep.fixes.length, 2);
+  assert.equal(rep.fixes[0].kind, "DoubleSaraE");
+  assert.equal(rep.fixes[0].level, "sure");
+  assert.equal(rep.fixes[1].kind, "ConflictingMarks");
+  assert.equal(rep.fixes[1].level, "check");
+
+  const ch = normalizeChanges("เเม่กับลูกๆ", { preset: "new" });
+  assert.equal(ch.fixed, "แม่กับลูก ๆ");
+  assert.equal(ch.changes.length, 2);
+  assert.equal(ch.changes[0].replacement, "แ");
+  assert.equal(ch.changes[1].replacement, " ๆ");
+});
+
+test("searchKey and findAll match wrongly typed Thai", () => {
+  assert.equal(searchKey("เเม่"), searchKey("แม่"));
+  assert.equal(searchKey("ตอนที่ ๑๒"), searchKey("ตอนที่ 12"));
+
+  const text = "ดูแลเเม่ แล้วพาแม่ไปเที่ยว";
+  const hits = findAll(text, "แม่");
+  assert.equal(hits.length, 2);
+  assert.deepEqual(
+    hits.map((h) => text.slice(h.start, h.end)),
+    ["เเม่", "แม่"],
+  );
+});
+
+test("positions are JavaScript UTF-16 units with non-BMP and ZWJ emoji", () => {
+  const withSmiley = "🙂 ดูแลเเม่";
+  const hits1 = findAll(withSmiley, "แม่");
+  assert.equal(hits1.length, 1);
+  assert.equal(withSmiley.slice(hits1[0].start, hits1[0].end), "เเม่");
+
+  const withFamily = "👨‍👩‍👧 ดูแลเเม่";
+  const hits2 = findAll(withFamily, "แม่");
+  assert.equal(hits2.length, 1);
+  assert.equal(withFamily.slice(hits2[0].start, hits2[0].end), "เเม่");
+
+  const rep1 = normalizeReport(withSmiley, { preset: "encodingOnly" });
+  assert.equal(rep1.fixes.length, 1);
+  assert.equal(
+    withSmiley.slice(rep1.fixes[0].index, rep1.fixes[0].index + rep1.fixes[0].length),
+    "เเ",
+  );
+
+  const rep2 = normalizeReport(withFamily, { preset: "encodingOnly" });
+  assert.equal(rep2.fixes.length, 1);
+  assert.equal(
+    withFamily.slice(rep2.fixes[0].index, rep2.fixes[0].index + rep2.fixes[0].length),
+    "เเ",
+  );
+
+  const ch = normalizeChanges(withFamily, { preset: "encodingOnly" });
+  assert.equal(ch.changes.length, 1);
+  assert.equal(
+    withFamily.slice(ch.changes[0].index, ch.changes[0].index + ch.changes[0].length),
+    "เเ",
+  );
+  assert.equal(ch.changes[0].replacement, "แ");
+});
+
+test("normalizePieces and normalizePiecesChanges match the crate", () => {
+  const res = normalizePieces(["เด็กๆ", "เเม่", "ข\u{0E49}\u{0E35}"], { preset: "new" });
+  assert.deepEqual(res.pieces, ["เด็ก ๆ ", "แม่", "ข\u{0E35}\u{0E49}"]);
+  assert.deepEqual(
+    res.fixes.map((f) => f.piece),
+    [0, 1, 2],
+  );
+  assert.equal(res.fixes[1].pieceIndex, 0);
+
+  // DoubleSaraE split across a tag emits TagMoved
+  const split = normalizePieces(["เ", "เม่"], { preset: "new" });
+  assert.deepEqual(split.pieces, ["แ", "ม่"]);
+  assert.ok(split.fixes.some((f) => f.kind === "TagMoved" && f.level === "check"));
+
+  // Per-point changes on pieces with emoji before the fix
+  const tagged = ["🙂 เด็กๆ", "👨‍👩‍👧 เเม่"];
+  const pc = normalizePiecesChanges(tagged, { preset: "new" });
+  assert.deepEqual(pc.pieces, ["🙂 เด็ก ๆ ", "👨‍👩‍👧 แม่"]);
+  assert.equal(pc.changes.length, 2);
+  assert.equal(pc.changes[1].piece, 1);
+  assert.equal(
+    tagged[1].slice(pc.changes[1].pieceIndex, pc.changes[1].pieceIndex + pc.changes[1].length),
+    "เเ",
+  );
+  assert.equal(pc.changes[1].replacement, "แ");
+});

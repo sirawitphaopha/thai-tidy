@@ -125,6 +125,8 @@ fn flags(o: Options) -> u32 {
             _ => 0,
         } << 14)
         | bit(o.space_before_am_pm, 16)
+        | bit(o.trim_trailing_spaces, 17)
+        | bit(o.paiyan_spacing, 18)
 }
 
 fn hits(text: &str, needle: &str) -> String {
@@ -174,6 +176,8 @@ fn options(flags: u32) -> Options {
             _ => Digits::Keep,
         })
         .space_before_am_pm(bit(16))
+        .trim_trailing_spaces(bit(17))
+        .paiyan_spacing(bit(18))
 }
 
 /// `{"fixed": "...", "changes": [{"c": start, "n": length, "r": "new
@@ -259,7 +263,7 @@ mod tests {
             assert_eq!(options(preset_flags(n)), preset(n), "preset {n}");
         }
         // every valid combination of flags comes back as it went in
-        for f in 0..(1u32 << 17) {
+        for f in 0..(1u32 << 19) {
             let valid = (f >> 9) & 1 == 0 && (f >> 10) & 3 != 3 && (f >> 12) & 3 != 3 && (f >> 14) & 3 != 3;
             if valid {
                 assert_eq!(flags(options(f)), f, "{f:#x}");
