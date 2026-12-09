@@ -26,6 +26,10 @@ The full guide, with every function, every option and the version history, is in
 
 ## What's new
 
+**0.1.7+hotfix.1**
+
+- The crate builds again with only the `serde` feature on; it failed since 0.1.1 because serde was used without its `alloc` part. Nothing else changes
+
 **0.1.7**
 
 - A space between a time and AM or PM, `10:30PM` to `10:30 PM` (`space_before_am_pm`, on by default, can be turned off)

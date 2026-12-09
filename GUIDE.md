@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.1.7: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.1.7+hotfix.1: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -663,6 +663,12 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.1.7+hotfix.1 (2026-12-09)
+
+Fixed
+
+- The crate did not build with only the `serde` feature on: `Change` holds a `String` and a `Vec`, and serde was used without its `alloc` part. The tests did not notice because a test-only dependency turned that part on. The no_std check in CI now builds with `serde` too. Nothing else changes; build metadata after `+` does not count as a new version, so this is 0.1.7 with the fix
 
 ### 0.1.7 (2026-12-09)
 

@@ -1,6 +1,6 @@
 [package]
 name = "thai-tidy"
-version = "0.1.7"
+version = "0.1.7+hotfix.1"
 edition = "2021"
 rust-version = "1.82"
 description = "Fix Thai typing and encoding mistakes (เเ to แ, misordered tone marks, duplicated marks, decomposed sara am) and optionally tidy style: mai yamok spacing, ellipsis, curly quotes, digits, spaces"
@@ -13,7 +13,7 @@ categories = ["text-processing", "internationalization", "no-std"]
 exclude = ["/target", "/demo", "*.proptest-regressions"]
 
 [dependencies]
-serde = { version = "1", default-features = false, features = ["derive"], optional = true }
+serde = { version = "1", default-features = false, features = ["derive", "alloc"], optional = true }
 
 [features]
 default = []
