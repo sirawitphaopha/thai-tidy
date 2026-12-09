@@ -12,17 +12,29 @@ pub(super) fn double_sara_e(st: &mut State<'_>, c: char) -> bool {
         return false;
     }
     let from = st.here();
+    let prev_ae = st.out.last() == Some(SARA_AE) && !st.out.s.ends_with("แแ");
     st.out.push(SARA_AE, from);
-    st.fix_range(FixKind::DoubleSaraE, st.i, st.i + 1);
+    st.fix_range_joined(FixKind::DoubleSaraE, st.i, st.i + 1);
+    if prev_ae {
+        st.fix_range(FixKind::RepeatedLeadingVowel, st.i, st.i + 1);
+    }
     st.i += 2;
     true
 }
 
 /// โโ ใใ ไไ แแ: report only, telling them apart from real words needs a
-/// dictionary. The character is still handled by the next steps.
+/// dictionary. One report covers the whole run of repeated vowels. The
+/// character is still handled by the next steps.
 pub(super) fn note_repeated_leading_vowel(st: &mut State<'_>, c: char) {
-    if matches!(c, 'แ' | 'โ' | 'ใ' | 'ไ') && st.peek(1) == Some(c) {
-        st.fix_range(FixKind::RepeatedLeadingVowel, st.i, st.i + 1);
+    if !matches!(c, 'แ' | 'โ' | 'ใ' | 'ไ') || st.prev() == Some(c) {
+        return;
+    }
+    let run = st.chars[st.i..].iter().take_while(|&&ch| ch == c).count();
+    if run >= 2 {
+        st.fix_range(FixKind::RepeatedLeadingVowel, st.i, st.i + run - 1);
+    } else if c == SARA_AE && st.out.last() == Some(SARA_AE) && !st.out.s.ends_with("แแ") {
+        // เเ just turned into แ right before this แ
+        st.fix_range(FixKind::RepeatedLeadingVowel, st.i, st.i);
     }
 }
 

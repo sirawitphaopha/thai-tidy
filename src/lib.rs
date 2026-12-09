@@ -23,23 +23,29 @@
 //!
 //! # Part 2: style choices
 //!
-//! One style choice is on by default: mai yamok (ๆ) is spaced the Royal
-//! Institute way (`เด็ก ๆ ชอบ`). Use [`Options::encoding_only`] to turn every
-//! style choice off. The rest are off until you turn them on.
+//! Two style choices are on by default: mai yamok (ๆ) is spaced the Royal
+//! Institute way (`เด็ก ๆ ชอบ`), and a space is put between a time and AM
+//! or PM (`10:30PM` to `10:30 PM`). Use [`Options::encoding_only`] to turn
+//! every style choice off. The rest are off until you turn them on.
 //!
 //! | Option | What it does |
 //! | --- | --- |
-//! | [`Options::remove_invisible`] | Removes zero width spaces, joiners and soft hyphens |
+//! | [`Options::remove_invisible`] | Removes zero width spaces, joiners and soft hyphens (emoji joiners kept) |
+//! | [`Options::drop_orphan_marks`] | Removes vowels and tone marks with no consonant in front |
 //! | [`Options::unify_spaces`] | No-break and other odd spaces become a plain space |
 //! | [`Options::collapse_spaces`] | Two or more spaces in a row become one |
-//! | [`Options::yamok`] | Spacing around ๆ, Royal Institute style or joined |
+//! | [`Options::yamok`] | Spacing around ๆ, Royal Institute style (on by default) |
 //! | [`Options::ellipsis`] | `...` to `…`, or `…` to `...` |
+//! | [`Options::spaced_dots`] | Reads `. . .` as an ellipsis, written in the chosen style |
 //! | [`Options::quotes`] | Curly `“ ”` (wrong-way quotes turned around) or straight `"` |
 //! | [`Options::tight_quotes`] | Removes spaces just inside quotes: `“ ไป ”` to `“ไป”` |
 //! | [`Options::quote_scope`] | Pair quotes within each line (default) or across the whole text |
-//! | [`Options::digits`] | Thai digits to Arabic, or Arabic to Thai (never inside `x265` or `COVID-19`) |
+//! | [`Options::digits`] | Thai digits to Arabic, or Arabic to Thai (never inside `x265`, `COVID-19`, or `10:30 PM`) |
+//! | [`Options::space_before_am_pm`] | Puts a space between a clock time and AM or PM (on by default) |
 //!
-//! [`Options::novel`] turns on a set that suits Thai fiction manuscripts.
+//! [`Options::novel`] turns on a set that suits Thai fiction manuscripts,
+//! and [`Options::subtitle`] turns on a set for subtitles (one line at a
+//! time, leaving ellipses, quotes and digits to the team's own style).
 //!
 //! # Example
 //!
@@ -86,7 +92,8 @@
 //! correct words.
 //!
 //! An English `'` that starts a word, such as `'cause` or `'90s`, cannot be
-//! told apart from an opening single quote and is treated as one.
+//! told apart from an opening single quote, and is treated as one only when
+//! another single quote follows on the line (otherwise it is left as typed).
 
 
 #![no_std]

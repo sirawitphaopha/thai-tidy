@@ -2,7 +2,7 @@
 
 use alloc::vec::Vec;
 
-use super::{Out, State};
+use super::{quotes, Out, State};
 use crate::glyphs::{
     closes_phrase, is_double_quote, is_line_break, is_odd_space, is_single_quote, opens_phrase,
     YAMOK,
@@ -44,15 +44,16 @@ pub(super) fn yamok(st: &mut State<'_>, c: char) -> bool {
     if c != YAMOK || st.o.yamok == Yamok::Keep {
         return false;
     }
-    // Does the next character end the phrase? A quotation mark counts only
-    // if it closes; an opening quote gets a space before it
-    // (`ไป ๆ “เขาว่า”`). Quotes are always paired for this, whether or not
-    // they are being rewritten, so the answer never depends on other options.
+    // Does the next character end the phrase? A quotation mark counts when it
+    // closes an open quote, or when nothing further on could close it (an
+    // unpaired closing quote on the last line of multi-line dialogue).
+    // Quotes are always paired for this, whether or not they are being
+    // rewritten, so the answer never depends on other options.
     let next_closes = st.peek(1).map(|n| {
         if is_double_quote(n) {
-            st.double_open
+            st.double_open || !quotes::has_partner_from(st, st.i + 1, true)
         } else if is_single_quote(n) {
-            st.single_open
+            st.single_open || !quotes::has_partner_from(st, st.i + 1, false)
         } else {
             closes_phrase(n)
         }

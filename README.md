@@ -26,6 +26,14 @@ The full guide, with every function, every option and the version history, is in
 
 ## What's new
 
+**0.2.0**
+
+- Some results differ from 0.1.x; the guide lists them in section 9 under 0.2.0
+- `normalize_pieces`: `เเ` split across a tag now emits `TagMoved`
+- Time + AM/PM rules now validate real clock times (leaving `1000pm`, `2026am`, `1.5pm` alone) and handle multiple spaces before AM/PM
+- Mai yamok (ๆ) no longer adds extra spaces next to unpaired quotes on a line, and recognizes novel brackets (`「」` `『』` `【】` `《》` `〈〉`)
+- Fixes for Unicode 15.1 arrow-ZWJ emoji, `QuoteSpacing` report spans with odd spaces, repeated leading vowel runs (`โโโ`), and PUA tone marks before consonants
+
 **0.1.7+hotfix.1**
 
 - The crate builds again with only the `serde` feature on; it failed since 0.1.1 because serde was used without its `alloc` part. Nothing else changes
@@ -102,7 +110,7 @@ Two style choices are on by default: mai yamok (ๆ) spaced the Royal Institute 
 | `quote_scope(QuoteScope::Text)` | Pairs quotes across lines, for one piece of dialogue that spans several lines such as one subtitle event. The default, `Line`, starts again on every line |
 | `digits(Digits::Arabic)` | Thai digits become Arabic digits |
 | `digits(Digits::Thai)` | Arabic digits become Thai digits. Digits inside English words or codes (`COVID-19`, `x265`, `1080p`), and a time followed by AM or PM (`10:30 PM`), are left alone |
-| `space_before_am_pm` | **On by default.** A space between a time and AM or PM: `10:30PM` becomes `10:30 PM`, `9am` becomes `9 am`, `p.m.` works the same. Codes such as `x265pm` are left alone. Turn off with `space_before_am_pm(false)` |
+| `space_before_am_pm` | **On by default.** A space between a time and AM or PM: `10:30PM` becomes `10:30 PM`, `9am` becomes `9 am`, `p.m.` works the same. Only a real clock time counts, so codes such as `x265pm` and numbers such as `1000pm` are left alone. Turn off with `space_before_am_pm(false)` |
 
 ### How curly quotes are worked out
 
@@ -233,7 +241,7 @@ PROPTEST_CASES=50000 cargo test --release --all-features --test random
 cargo test --release --test speed -- --ignored --nocapture
 ```
 
-Latest run (2026-12-09): 165 tests and 80 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each. Speed (measured 2026-12-08): three megabytes of clean text take 11 ms; text that needs repairs, 35 ms.
+Latest run (2026-12-09): 174 tests and 80 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each. Speed (measured 2026-12-08): three megabytes of clean text take 11 ms; text that needs repairs, 35 ms.
 
 ## How the code is laid out
 

@@ -300,3 +300,13 @@ fn report_positions_are_character_indexes() {
     assert_eq!(fixes.len(), 1);
     assert_eq!(fixes[0].char_index, 3);
 }
+
+#[test]
+fn pdf_tone_mark_before_consonant_is_not_turned_into_orphan() {
+    let o = Options::encoding_only();
+    assert_eq!(normalize_with(" \u{F70A}ก", o), " \u{F70A}ก");
+    assert_eq!(normalize_with(" \u{F88B}ก", o), " \u{F88B}ก");
+    // tail-less consonants touching Thai on the right still convert
+    assert_eq!(normalize_with("\u{F70F}า", o), "ญา");
+    assert_eq!(normalize_with("\u{F700}าน", o), "ฐาน");
+}

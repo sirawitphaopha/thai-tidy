@@ -6,10 +6,13 @@ pub(crate) const ELLIPSIS: char = '\u{2026}';
 pub(crate) const ZWJ: char = '\u{200D}';
 
 /// Emoji and other pictographs, roughly the blocks that zero width joiner
-/// sequences are built from (people, flags, hearts, symbols, skin tones).
+/// sequences are built from (people, flags, hearts, symbols, skin tones,
+/// arrows).
 pub(crate) fn is_pictographic(c: char) -> bool {
-    matches!(c as u32,
-        0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0x2300..=0x23FF | 0x2B00..=0x2BFF)
+    matches!(
+        c as u32,
+        0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0x2300..=0x23FF | 0x2B00..=0x2BFF | 0x2190..=0x21FF
+    )
 }
 
 /// Is the zero width joiner at `k` gluing two emoji together? A variation
@@ -60,23 +63,89 @@ pub(crate) fn am_pm_len(chars: &[char], i: usize) -> Option<usize> {
     (!at(i + len).is_ascii_alphanumeric()).then_some(len)
 }
 
-/// Is the digit at `i` part of a time followed by a space and AM or PM, as
-/// in `10:30 PM`? The time belongs to the English words after it.
-fn time_before_am_pm(chars: &[char], i: usize) -> bool {
-    let end = i + 1 + chars.get(i + 1..).unwrap_or(&[]).iter().take_while(|&&c| is_code_part(c)).count();
-    chars.get(end).is_some_and(|&c| c == ' ' || is_odd_space(c)) && am_pm_len(chars, end + 1).is_some()
+/// Numeric value of an Arabic or Thai digit.
+fn digit_value(c: char) -> Option<u32> {
+    if c.is_ascii_digit() {
+        Some(c as u32 - '0' as u32)
+    } else if ('\u{0E50}'..='\u{0E59}').contains(&c) {
+        Some(c as u32 - 0x0E50)
+    } else {
+        None
+    }
 }
 
-/// Is the AM or PM at `i` written right after a time, as in `10:30PM`?
-/// Only digits, `:` and `.` may stand in the time, so a code such as
-/// `x265pm` does not count. Returns how many characters the AM or PM takes.
+/// Parse two digits at `s[i..i + 2]` into a value.
+fn two_digits(s: &[char], i: usize) -> Option<u32> {
+    let a = digit_value(*s.get(i)?)?;
+    let b = digit_value(*s.get(i + 1)?)?;
+    Some(a * 10 + b)
+}
+
+/// Does `s` look like a clock time: 1 or 2 digit hour (0 to 23), optionally
+/// followed by `:` or `.` and 2-digit minutes (00 to 59), optionally followed
+/// by the same separator and 2-digit seconds (00 to 59)?
+fn is_clock_time(s: &[char]) -> bool {
+    let hour_len = s.iter().take_while(|&&c| is_any_digit(c)).count();
+    let hour = match hour_len {
+        1 => digit_value(s[0]),
+        2 => two_digits(s, 0),
+        _ => None,
+    };
+    if !hour.is_some_and(|h| h <= 23) {
+        return false;
+    }
+    let Some(&sep) = s.get(hour_len) else {
+        return true;
+    };
+    if !matches!(sep, ':' | '.') {
+        return false;
+    }
+    let min_at = hour_len + 1;
+    if !two_digits(s, min_at).is_some_and(|m| m <= 59) {
+        return false;
+    }
+    let after_min = min_at + 2;
+    let Some(&sep2) = s.get(after_min) else {
+        return true;
+    };
+    if sep2 != sep {
+        return false;
+    }
+    let sec_at = after_min + 1;
+    after_min + 3 == s.len() && two_digits(s, sec_at).is_some_and(|sec| sec <= 59)
+}
+
+/// Is the digit at `i` part of a time followed by spaces and AM or PM, as
+/// in `10:30 PM`? The time belongs to the English words after it.
+fn time_before_am_pm(chars: &[char], i: usize) -> bool {
+    let start = i - chars.get(..i).unwrap_or(&[]).iter().rev().take_while(|&&c| is_code_part(c)).count();
+    let end = i + 1 + chars.get(i + 1..).unwrap_or(&[]).iter().take_while(|&&c| is_code_part(c)).count();
+    let Some(token) = chars.get(start..end) else {
+        return false;
+    };
+    if !is_clock_time(token) {
+        return false;
+    }
+    let spaces = chars
+        .get(end..)
+        .unwrap_or(&[])
+        .iter()
+        .take_while(|&&c| c == ' ' || is_odd_space(c))
+        .count();
+    spaces > 0 && am_pm_len(chars, end + spaces).is_some()
+}
+
+/// Is the AM or PM at `i` written right after a clock time, as in `10:30PM`?
+/// Only a real clock time counts, so codes such as `x265pm` and plain numbers
+/// such as `1000pm` are left alone. Returns how many characters the AM or PM
+/// takes.
 pub(crate) fn am_pm_after_time(chars: &[char], i: usize) -> Option<usize> {
     let before = chars.get(..i).unwrap_or(&[]);
     let time = before.iter().rev().take_while(|&&c| is_any_digit(c) || c == ':' || c == '.').count();
-    let starts_with_digit = before.get(i - time).is_some_and(|&c| is_any_digit(c));
     let before_time = i.checked_sub(time + 1).and_then(|k| before.get(k)).copied();
     let joined_to_code = before_time.is_some_and(is_code_part);
-    if time == 0 || !starts_with_digit || joined_to_code || !before.last().is_some_and(|&c| is_any_digit(c)) {
+    let token = before.get(i - time..i)?;
+    if joined_to_code || !is_clock_time(token) {
         return None;
     }
     am_pm_len(chars, i)
@@ -120,9 +189,13 @@ pub(crate) fn is_line_break(c: char) -> bool {
 }
 
 /// Characters after which no space is added before ๆ: line starts, tabs,
-/// opening brackets and opening curly quotes, as in `(ๆ)` or `“ๆ”`.
+/// opening brackets and opening curly quotes, as in `(ๆ)`, `「ๆ」` or `“ๆ”`.
 pub(crate) fn opens_phrase(c: char) -> bool {
-    is_line_break(c) || matches!(c, '\t' | '(' | '[' | '{' | '\u{201C}' | '\u{2018}')
+    is_line_break(c)
+        || matches!(
+            c,
+            '\t' | '(' | '[' | '{' | '\u{201C}' | '\u{2018}' | '「' | '『' | '【' | '《' | '〈'
+        )
 }
 
 /// Characters before which no space is added after ๆ. Every quotation mark
@@ -135,7 +208,21 @@ pub(crate) fn closes_phrase(c: char) -> bool {
         || is_single_quote(c)
         || matches!(
             c,
-            ')' | ']' | '}' | '.' | ',' | '!' | '?' | ':' | ';' | ELLIPSIS | '\u{0E2F}' // ฯ
+            ')' | ']'
+                | '}'
+                | '.'
+                | ','
+                | '!'
+                | '?'
+                | ':'
+                | ';'
+                | ELLIPSIS
+                | '\u{0E2F}' // ฯ
+                | '」'
+                | '』'
+                | '】'
+                | '》'
+                | '〉'
         )
 }
 

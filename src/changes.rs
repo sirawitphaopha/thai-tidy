@@ -156,20 +156,54 @@ pub fn normalize_changes(text: &str, options: Options) -> (String, Vec<Change>) 
         });
     }
 
-    // Hand each repair to the change it overlaps; a repair that changed
-    // nothing (only reported) becomes a change of its own.
-    let overlaps = |c: &Change, f: &Fix| {
-        f.char_index < c.char_index + c.char_len.max(1) && c.char_index < f.char_index + f.char_len
+    // Hand each repair to the change it overlaps, widening or merging changes
+    // so every repair sits inside its change's span and changes never overlap.
+    // A repair that touches no changed stretch becomes a change of its own.
+    let overlaps = |c: &Change, start: usize, end: usize| {
+        start < c.char_index + c.char_len.max(1) && c.char_index < end
     };
-    let mut lone: Vec<Change> = Vec::new();
+    let span_output = |start: usize, end: usize| {
+        let a = group_start.get(start).copied().unwrap_or(out.len());
+        let b = group_start.get(end).copied().unwrap_or(out.len());
+        String::from(out.get(a..b).unwrap_or(""))
+    };
     for f in fixes {
-        if let Some(c) = changes.iter_mut().find(|c| overlaps(c, &f)) {
-            c.fixes.push(f);
-        } else if let Some(c) = lone.iter_mut().find(|c| overlaps(c, &f)) {
-            c.fixes.push(f);
+        let f_start = f.char_index;
+        let f_end = f.char_index + f.char_len;
+        let mut hit = Vec::new();
+        for (idx, c) in changes.iter().enumerate() {
+            if overlaps(c, f_start, f_end) {
+                hit.push(idx);
+            }
+        }
+        if let Some(&first_idx) = hit.first() {
+            let mut start = f_start;
+            let mut end = f_end;
+            let mut merged_fixes = Vec::new();
+            for &idx in &hit {
+                if let Some(c) = changes.get(idx) {
+                    start = start.min(c.char_index);
+                    end = end.max(c.char_index + c.char_len);
+                    merged_fixes.extend(c.fixes.iter().copied());
+                }
+            }
+            merged_fixes.push(f);
+            merged_fixes.sort_by_key(|x| x.byte_index);
+            // Remove merged entries from back to front except `first_idx`.
+            for &idx in hit.iter().skip(1).rev() {
+                changes.remove(idx);
+            }
+            if let Some(c) = changes.get_mut(first_idx) {
+                c.char_index = start;
+                c.char_len = end - start;
+                c.byte_index = byte_at(start);
+                c.byte_len = byte_at(end) - byte_at(start);
+                c.replacement = span_output(start, end);
+                c.fixes = merged_fixes;
+            }
         } else {
             let end = f.byte_index + f.byte_len;
-            lone.push(Change {
+            changes.push(Change {
                 char_index: f.char_index,
                 char_len: f.char_len,
                 byte_index: f.byte_index,
@@ -179,7 +213,6 @@ pub fn normalize_changes(text: &str, options: Options) -> (String, Vec<Change>) 
             });
         }
     }
-    changes.extend(lone);
     changes.sort_by_key(|c| (c.char_index, c.char_len));
     (out, changes)
 }

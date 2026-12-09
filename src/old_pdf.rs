@@ -30,7 +30,8 @@ use alloc::vec::Vec;
 
 use crate::syllable::is_thai_consonant;
 
-/// Map a Windows Thai PUA code to the Thai character it stands for.
+/// Map a Windows or Macintosh Thai PUA code to the Thai character it stands
+/// for.
 pub(crate) fn pua_to_thai(c: char) -> Option<char> {
     let t = match c as u32 {
         0xF700 => 0x0E10, // ฐ without its lower part
@@ -153,7 +154,7 @@ pub(crate) fn pua_runs_to_convert(raw: &[char], dropped: &[bool]) -> Vec<bool> {
         let has_consonant = group
             .iter()
             .any(|&(_, c)| pua_to_thai(c).is_some_and(is_thai_consonant));
-        if touches_thai(left) || touches_thai(right) || (has_consonant && group.len() >= 2) {
+        if touches_thai(left) || (has_consonant && (touches_thai(right) || group.len() >= 2)) {
             for &(k, _) in group {
                 convert[k] = true;
             }

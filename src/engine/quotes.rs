@@ -38,9 +38,9 @@ pub(super) fn quote(st: &mut State<'_>, c: char) -> bool {
     }
     let before_quote = st.out.last();
     st.keep(want);
-    if role == Role::Open {
+    if matches!(role, Role::Open | Role::Unpaired) {
         st.open_quote_end = Some(st.out.len);
-        if st.o.tight_quotes {
+        if role == Role::Open && st.o.tight_quotes {
             skip_after_open(st, double, before_quote);
         }
     }
@@ -82,10 +82,10 @@ fn role_of(st: &mut State<'_>, double: bool, next: Option<char>) -> Role {
 
 /// Is there a quote further on, within the reach of a pair (the line, or
 /// the whole text with [`QuoteScope::Text`]), that could close the one at
-/// `st.i`? A single quote between two letters (`don't`) cannot.
-fn has_partner(st: &State<'_>, double: bool) -> bool {
+/// `at`? A single quote between two letters (`don't`) cannot.
+pub(super) fn has_partner_from(st: &State<'_>, at: usize, double: bool) -> bool {
     let line_only = st.o.quote_scope == QuoteScope::Line;
-    let start = st.i + 1;
+    let start = at + 1;
     for (n, &c) in st.chars.get(start..).unwrap_or(&[]).iter().enumerate() {
         if line_only && is_line_break(c) {
             return false;
@@ -98,6 +98,10 @@ fn has_partner(st: &State<'_>, double: bool) -> bool {
         }
     }
     false
+}
+
+fn has_partner(st: &State<'_>, double: bool) -> bool {
+    has_partner_from(st, st.i, double)
 }
 
 fn rewritten(quotes: Quotes, role: Role, double: bool, c: char) -> char {
@@ -127,8 +131,18 @@ fn trim_before_close(st: &mut State<'_>, double: bool, next: Option<char>) {
         for _ in 0..spaces {
             st.out.pop();
         }
+        // Only count the spaces that were actually turned into plain spaces
+        // and removed; odd spaces left intact stay outside the span.
+        let removed_before = st
+            .chars
+            .get(..st.i)
+            .unwrap_or_default()
+            .iter()
+            .rev()
+            .take_while(|&&ch| ch == ' ' || (st.o.unify_spaces && is_odd_space(ch)))
+            .count();
         // The report covers the removed spaces as well as the quote.
-        st.fix_range(FixKind::QuoteSpacing, st.i - st.spaces_before(), st.i);
+        st.fix_range(FixKind::QuoteSpacing, st.i - removed_before, st.i);
     }
 }
 

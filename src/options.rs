@@ -68,9 +68,11 @@ pub struct Options {
     pub digits: Digits,
     /// Put a space between a time and AM or PM, as English style guides
     /// write it: `10:30PM` becomes `10:30 PM`, `9am` becomes `9 am`, and
-    /// `a.m.` `p.m.` work the same. The letters are left as typed. Only
-    /// digits, `:` and `.` may stand in the time, so codes such as `x265pm`
-    /// are left alone. On in every preset except [`Options::encoding_only`].
+    /// `a.m.` `p.m.` work the same. The letters are left as typed. Only a
+    /// real clock time counts (hour 0 to 23, then optional minutes and
+    /// seconds 00 to 59 after `:` or `.`), so codes such as `x265pm` and
+    /// numbers such as `1000pm` are left alone. On in every preset except
+    /// [`Options::encoding_only`].
     pub space_before_am_pm: bool,
 }
 

@@ -48,6 +48,15 @@ fn emoji_joiners_are_kept() {
 }
 
 #[test]
+fn emoji_joiners_with_arrows_are_kept() {
+    // Unicode 15.1 head-shaking emoji use ZWJ with U+2194 / U+2195
+    let horiz = "ส่ายหน้า 🙂\u{200D}\u{2194}\u{FE0F} ไม่เอา";
+    assert_eq!(novel(horiz), horiz);
+    let vert = "พยักหน้า 🙂\u{200D}\u{2195}\u{FE0F} ตกลง";
+    assert_eq!(novel(vert), vert);
+}
+
+#[test]
 fn other_invisible_characters_are_still_removed() {
     assert_eq!(novel("แม่\u{200B}น้ำ"), "แม่น้ำ");
     assert_eq!(novel("ไป\u{200D}กัน"), "ไปกัน"); // a joiner between Thai letters
@@ -250,4 +259,36 @@ fn spans_in_pieces_point_into_their_piece() {
     let f = fixes.iter().find(|f| f.kind == FixKind::Reordered).expect("repair missing");
     assert_eq!(f.char_len, 3); // the whole syllable, across the cuts
     assert_eq!(f.piece, 0);
+}
+
+#[test]
+fn triple_repeated_leading_vowel_is_one_report_and_change() {
+    let (out, fixes) = normalize_report("โโโ", Options::encoding_only());
+    assert_eq!(out, "โโโ");
+    assert_eq!(fixes.len(), 1, "{fixes:?}");
+    assert_eq!(fixes[0].kind, FixKind::RepeatedLeadingVowel);
+    assert_eq!((fixes[0].char_index, fixes[0].char_len), (0, 3));
+
+    let (_, changes) = thai_tidy::normalize_changes("โโโ", Options::encoding_only());
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    assert_eq!((changes[0].char_index, changes[0].char_len), (0, 3));
+    for f in &changes[0].fixes {
+        assert!(
+            f.char_index >= changes[0].char_index
+                && f.char_index + f.char_len <= changes[0].char_index + changes[0].char_len,
+            "{f:?} outside {:?}",
+            changes[0]
+        );
+    }
+
+    // double sara e turning into sara ae next to another sara ae reports consistently
+    let (once, first_fixes) = normalize_report("เเแแม่", Options::encoding_only());
+    let (_, second_fixes) = normalize_report(&once, Options::encoding_only());
+    let count = |v: &[thai_tidy::Fix]| {
+        v.iter()
+            .filter(|f| f.kind == FixKind::RepeatedLeadingVowel)
+            .count()
+    };
+    assert_eq!(count(&first_fixes), 1, "{first_fixes:?}");
+    assert_eq!(count(&first_fixes), count(&second_fixes), "{first_fixes:?} vs {second_fixes:?}");
 }

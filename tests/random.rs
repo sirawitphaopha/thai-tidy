@@ -152,6 +152,15 @@ proptest! {
                 prop_assert!(!c.fixes.is_empty(), "{:?}", c);
                 let original = &s[c.byte_index..c.byte_index + c.byte_len];
                 prop_assert_eq!(c.replacement == original, c.level() == Level::Unfixed, "{:?}", c);
+                for f in &c.fixes {
+                    prop_assert!(
+                        f.char_index >= c.char_index
+                            && f.char_index + f.char_len <= c.char_index + c.char_len,
+                        "{:?} outside {:?}",
+                        f,
+                        c
+                    );
+                }
             }
         }
     }

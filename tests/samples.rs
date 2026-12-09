@@ -67,3 +67,18 @@ fn an_ellipsis_across_pieces_asks_for_the_tag_to_be_checked() {
     let (_, fixes) = normalize_pieces(&["ไปนอน. . .", " จบ"], spaced);
     assert!(fixes.iter().all(|f| f.kind != FixKind::TagMoved), "{fixes:?}");
 }
+
+#[test]
+fn double_sara_e_across_pieces_asks_for_the_tag_to_be_checked() {
+    let (pieces, fixes) = normalize_pieces(&["เ", "เม่"], Options::new());
+    assert_eq!(pieces, ["แ", "ม่"]);
+    assert!(
+        fixes.iter().any(|f| f.kind == FixKind::TagMoved && f.kind.level() == Level::Check),
+        "{fixes:?}"
+    );
+    assert!(fixes.iter().any(|f| f.kind == FixKind::DoubleSaraE), "{fixes:?}");
+
+    // inside one piece nothing moves
+    let (_, fixes) = normalize_pieces(&["เเม่", "ไป"], Options::new());
+    assert!(fixes.iter().all(|f| f.kind != FixKind::TagMoved), "{fixes:?}");
+}

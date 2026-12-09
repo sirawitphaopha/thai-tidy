@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.1.7+hotfix.1: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.2.0: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -40,16 +40,21 @@ thai-tidy = { path = "../thai-tidy" }
 
 ## 2. Functions
 
-There are six functions to call.
+There are eleven functions to call.
 
 | Function | What it does | Returns |
 | --- | --- | --- |
 | `normalize(text)` | Repairs with the default settings | The repaired text |
 | `normalize_with(text, options)` | Repairs with the settings you choose | The repaired text |
 | `normalize_report(text, options)` | Repairs and lists every repair, in text order | The repaired text and the list of repairs |
+| `normalize_changes(text, options)` | Repairs and splits what changed into separate changes with proposed text | The repaired text and the list of changes |
 | `normalize_pieces(pieces, options)` | Repairs text the caller has cut into pieces at its tags (section 5) | Just as many pieces, and the list of repairs |
 | `is_normalized(text)` | Is the text already clean? (default settings) | true or false |
 | `is_normalized_with(text, options)` | Is the text already clean? (your settings) | true or false |
+| `search_key(text)` | Builds one canonical search form with the default search rules | The search key |
+| `search_key_with(text, options)` | Builds a search key with custom `SearchOptions` | The search key |
+| `find_all(haystack, needle)` | Finds every match of `needle` in `haystack` by their search keys | Byte ranges in `haystack` |
+| `find_all_with(haystack, needle, options)` | Finds matches with custom `SearchOptions` | Byte ranges in `haystack` |
 
 ### normalize
 
@@ -418,7 +423,7 @@ assert_eq!(normalize_with("COVID-19 ตอน 3", Options::new().digits(Digits::
 assert_eq!(normalize_with("นัด 10:30 PM", Options::new().digits(Digits::Thai)), "นัด 10:30 PM");
 ```
 
-**`space_before_am_pm(bool)`** puts a space between a time and AM or PM, as English style guides write it. The letters stay as typed; `am` `pm` `a.m.` `p.m.` work in lower or upper case (not mixed, as `Am` is more likely a word). Only digits, `:` and `.` may stand in the time, so codes such as `x265pm` are left alone. On in every preset except `encoding_only()`, reported as `AmPmSpace`.
+**`space_before_am_pm(bool)`** puts a space between a time and AM or PM, as English style guides write it. The letters stay as typed; `am` `pm` `a.m.` `p.m.` work in lower or upper case (not mixed, as `Am` is more likely a word). Only a real clock time counts: an hour from 0 to 23, then optional minutes and seconds from 00 to 59 after `:` or `.`. Codes such as `x265pm` and numbers such as `1000pm` or `100pm` are left alone. On in every preset except `encoding_only()`, reported as `AmPmSpace`.
 
 ```rust
 use thai_tidy::{normalize, normalize_with, Options};
@@ -663,6 +668,31 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.2.0 (2026-12-09)
+
+Results that differ from 0.1.x
+
+The defaults now give different results in a few places, so read this before upgrading from 0.1.2 or earlier (the last version on GitHub before 0.1.3):
+
+- `Options::new()`, `novel()` and `subtitle()` put a space between a clock time and AM or PM (`10:30PM` to `10:30 PM`), including in English-only text; turn it off with `space_before_am_pm(false)` (since 0.1.7)
+- With curly quotes, a quote that nothing on its line could close is left as typed instead of being turned by guess (since 0.1.7)
+- Old PDF codes convert only right next to Thai text: never across a space, and a tone-mark code before a consonant stays (since 0.1.6, extended in 0.2.0)
+- Repeated leading vowels (`โโโ`) are one report covering the run, and `normalize_changes` may join stretches so that every repair sits inside its change
+- New report kinds can appear: `AmPmSpace`, and `TagMoved` for `เเ` or an ellipsis cut by a tag
+
+Fixed
+
+- `normalize_pieces`: two sara e (`เเ`) split across a tag now emits `FixKind::TagMoved` (level `Check`), matching syllables and ellipses across tags
+- Multiple spaces or odd spaces between a clock time and AM or PM (`10:30  PM`) still keep the time's digits unchanged
+- `space_before_am_pm` and digit preservation now check for a real clock time (hours 0 to 23, optional 2-digit minutes and seconds 00 to 59), so plain numbers such as `1000pm`, `2026am`, `100pm`, `99:99pm` and `1.5pm` are left alone
+- Mai yamok (ๆ) next to an unpaired closing quote on a line (`"ไปกัน\nเร็วๆ"`) no longer inserts an extra space before the quote, and an unpaired opening quote right before ๆ (`"ๆ`) no longer inserts a space after it
+- Mai yamok (ๆ) now recognizes East Asian / novel brackets (`「」` `『』` `【】` `《》` `〈〉`), so `「ไปๆ」` becomes `「ไป ๆ」`
+- `remove_invisible` keeps zero width joiners next to arrow symbols (U+2190 to U+21FF), so Unicode 15.1 head-shaking emoji (`🙂‍↔️` `🙂‍↕️`) stay intact
+- `tight_quotes` reports only the spaces actually removed before a closing quote, leaving untouched no-break spaces outside the `FixKind::QuoteSpacing` span
+- Three or more repeated leading vowels (`โโโ`) are reported once covering the full run, `normalize_changes` widens or merges spans so every `Fix` sits inside its `Change`, and `เเแแม่` reports `RepeatedLeadingVowel` consistently on the first pass
+- Old PDF tone-mark codes right before a Thai consonant after a space (` \u{F70A}ก`) are no longer turned into orphan marks; tail-less consonants (`\u{F70F}า` to `ญา`) still convert
+- Updated the crate docs in `src/lib.rs`, `src/old_pdf.rs` and section 2 of both guides to match the current defaults and public functions
 
 ### 0.1.7+hotfix.1 (2026-12-09)
 

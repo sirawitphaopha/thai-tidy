@@ -480,3 +480,82 @@ fn a_quote_with_no_partner_in_reach_is_left_as_typed() {
     let straight = Options::new().quotes(Quotes::Straight);
     assert_eq!(with(straight, "เร็วเข้า\u{201D}"), "เร็วเข้า\"");
 }
+
+// ---- Cases from the 0.1.7 review ------------------------------------------------
+
+#[test]
+fn multiple_spaces_before_am_pm_still_keep_digits() {
+    let thai = Options::novel().digits(Digits::Thai);
+    assert_eq!(with(thai, "นัด 10:30  PM นะ"), "นัด 10:30 PM นะ");
+    assert_eq!(with(thai, "นัด 10:30\u{00A0} PM นะ"), "นัด 10:30 PM นะ");
+    let arabic = Options::novel().digits(Digits::Arabic);
+    assert_eq!(with(arabic, "นัด ๑๐:๓๐  PM นะ"), "นัด ๑๐:๓๐ PM นะ");
+}
+
+#[test]
+fn non_time_numbers_before_am_pm_are_left_alone() {
+    let o = Options::new();
+    for s in ["1000pm", "2026am", "100pm", "99:99pm", "1.5pm", "24:00pm"] {
+        assert_eq!(with(o, s), s, "{s}");
+    }
+    for (typed, want) in [
+        ("9pm", "9 pm"),
+        ("10pm", "10 pm"),
+        ("10:30pm", "10:30 pm"),
+        ("9.30pm", "9.30 pm"),
+        ("10:30:15pm", "10:30:15 pm"),
+        ("0:30am", "0:30 am"),
+    ] {
+        assert_eq!(with(o, typed), want, "{typed}");
+    }
+    let thai = Options::new().digits(Digits::Thai);
+    assert_eq!(with(thai, "ปี 2026 am"), "ปี ๒๐๒๖ am");
+    assert_eq!(with(thai, "ความยาว 100 pm"), "ความยาว ๑๐๐ pm");
+    assert_eq!(with(thai, "99:99 pm"), "๙๙:๙๙ pm");
+    assert_eq!(with(thai, "1.5 pm"), "๑.๕ pm");
+    assert_eq!(with(thai, "นัด 10:30 pm"), "นัด 10:30 pm");
+}
+
+#[test]
+fn yamok_next_to_unpaired_quotes() {
+    let novel = Options::novel();
+    assert_eq!(with(novel, "\"ไปกัน\nเร็วๆ\""), "\"ไปกัน\nเร็ว ๆ\"");
+    assert_eq!(with(novel, "\"ไปกัน\nเร็วๆ\u{201D}"), "\"ไปกัน\nเร็ว ๆ\u{201D}");
+    assert_eq!(with(Options::new(), "เร็วๆ\u{201D}"), "เร็ว ๆ\u{201D}");
+    assert_eq!(with(novel, "\"ๆ"), "\"ๆ");
+    assert_eq!(with(novel, "\"เร็วๆ\""), "\u{201C}เร็ว ๆ\u{201D}");
+}
+
+#[test]
+fn tight_quotes_report_covers_only_removed_spaces() {
+    let o = Options::encoding_only().tight_quotes(true);
+    let close_in = "\"ไป\u{00A0} \"";
+    let (out, fixes) = normalize_report(close_in, o);
+    assert_eq!(out, "\"ไป\u{00A0}\"");
+    assert_eq!(fixes.len(), 1, "{fixes:?}");
+    assert_eq!(fixes[0].kind, FixKind::QuoteSpacing);
+    assert_eq!(&close_in[fixes[0].byte_index..fixes[0].byte_index + fixes[0].byte_len], " \"");
+
+    let open_in = "\" \u{00A0}ไป\"";
+    let (out, fixes) = normalize_report(open_in, o);
+    assert_eq!(out, "\"\u{00A0}ไป\"");
+    assert_eq!(fixes.len(), 1, "{fixes:?}");
+    assert_eq!(fixes[0].kind, FixKind::QuoteSpacing);
+    assert_eq!(&open_in[fixes[0].byte_index..fixes[0].byte_index + fixes[0].byte_len], " ");
+}
+
+#[test]
+fn yamok_inside_novel_brackets() {
+    let o = Options::novel();
+    for (typed, want) in [
+        ("「ไปๆ」", "「ไป ๆ」"),
+        ("『ไปๆ』", "『ไป ๆ』"),
+        ("【ไปๆ】", "【ไป ๆ】"),
+        ("《ไปๆ》", "《ไป ๆ》"),
+        ("〈ไปๆ〉", "〈ไป ๆ〉"),
+        ("「ๆ」", "「ๆ」"),
+        ("【ๆ】", "【ๆ】"),
+    ] {
+        assert_eq!(with(o, typed), want, "{typed}");
+    }
+}
