@@ -13,7 +13,8 @@ use crate::style::{Digits, Ellipsis, QuoteScope, Quotes, Yamok};
 #[cfg_attr(feature = "serde", serde(default))]
 #[non_exhaustive]
 pub struct Options {
-    /// Turn old PDF font codes (U+F700 to U+F71A) back into Thai letters and
+    /// Turn old PDF font codes (Windows fonts U+F700 to U+F71A, Mac fonts
+    /// U+F884 to U+F89E) back into Thai letters and
     /// marks. Codes next to each other form a group, converted only when it
     /// touches Thai text or holds a tail-less consonant (ฐ ญ) plus another
     /// code, because icon fonts use the same range. On in every preset.

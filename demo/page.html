@@ -354,7 +354,7 @@ const T = {
       YamokSpacing: "เว้นวรรคไม้ยมกแบบราชบัณฑิต เว้นหน้าและหลัง",
       Ellipsis: "เขียนจุดไข่ปลาแบบที่เลือก", Quote: "เปลี่ยนเครื่องหมายคำพูดตามที่เลือก หรือหันตัวที่หันผิดด้าน",
       QuoteSpacing: "ลบวรรคด้านในเครื่องหมายคำพูด", Digit: "เปลี่ยนตัวเลขตามที่เลือก",
-      PdfCode: "รหัสฟอนต์ PDF เก่า (U+F700 ถึง U+F71A) แปลงกลับเป็นตัวไทย",
+      PdfCode: "รหัสฟอนต์ PDF เก่า (Windows U+F700 ถึง U+F71A หรือ Mac U+F884 ถึง U+F89E) แปลงกลับเป็นตัวไทย",
     },
   },
   en: {
@@ -406,7 +406,7 @@ const T = {
       YamokSpacing: "Mai yamok (ๆ) spaced the Royal Institute way, with a space on both sides",
       Ellipsis: "Ellipsis written the chosen way", Quote: "Quotation mark changed to the chosen style, or turned to face the right way",
       QuoteSpacing: "Removed a space just inside quotation marks", Digit: "Digit changed to the chosen kind",
-      PdfCode: "An old PDF font code (U+F700 to U+F71A) turned back into the Thai letter it stands for",
+      PdfCode: "An old PDF font code (Windows U+F700 to U+F71A, or Mac U+F884 to U+F89E) turned back into the Thai letter it stands for",
     },
   },
 };
@@ -534,7 +534,7 @@ function vis(s, markBaseAtStart, strong) {
     else if (c === " ") html += strong ? `<span class="sp">␣</span>` : `<span class="vis">·</span>`;
     else if (c === "\n") html += `<span class="vis">↵</span>`;
     else if (c === "\t") html += `<span class="vis">⇥</span>`;
-    else if ((code >= 0x2000 && code <= 0x200A) || (code >= 0xF700 && code <= 0xF71A)) html += `<span class="pill">U+${code.toString(16).toUpperCase()}</span>`;
+    else if ((code >= 0x2000 && code <= 0x200A) || (code >= 0xF700 && code <= 0xF71A) || (code >= 0xF884 && code <= 0xF89E)) html += `<span class="pill">U+${code.toString(16).toUpperCase()}</span>`;
     else if (isMark(c) && (prev === "" ? markBaseAtStart : !takesMark(prev))) html += "◌" + esc(c);
     else html += esc(c);
     prev = c;

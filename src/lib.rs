@@ -16,7 +16,7 @@
 //! | Sara am built from nikhahit + sara aa | `น` `้` `ํ` `า` | `น` `้` `ำ` |
 //! | The same mark typed twice | `ก` `่` `่` | `ก` `่` |
 //! | Two different tone marks on one consonant | `ก` `่` `้` | `ก` `้` (the last one wins) |
-//! | Old PDF font codes (U+F700 to U+F71A) next to Thai text | `ก` `U+F70A` | `ก` `่` |
+//! | Old PDF font codes (Windows U+F700 to U+F71A, Mac U+F884 to U+F89E) next to Thai text | `ก` `U+F70A` | `ก` `่` |
 //!
 //! Only Thai consonant clusters are touched. Latin text, digits, emoji and
 //! everything else pass through unchanged.

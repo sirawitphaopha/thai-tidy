@@ -1,0 +1,58 @@
+# Checks every push and pull request on GitHub's machines.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Tests and clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Tests, including every example in both guides
+        run: cargo test --all-features
+      - name: Clippy, no warnings allowed
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+  msrv:
+    name: Oldest supported Rust (1.82)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.82
+      - name: Build the library
+        run: cargo build --all-features
+
+  no-std:
+    name: no_std build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv7em-none-eabihf
+      - name: Build for a target without the standard library
+        run: cargo build --target thumbv7em-none-eabihf
+
+  demo:
+    name: Try-it page (WebAssembly)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - name: Bridge tests
+        working-directory: demo
+        run: cargo test
+      - name: Build the page
+        run: node demo/build.mjs

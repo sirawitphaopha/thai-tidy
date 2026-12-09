@@ -13,8 +13,18 @@
 //! * libthai, `src/thrend/thrend.c` (`Win_shape_table_`) together with
 //!   `src/thwchar/thwchar.c` (Windows-874 glyph bytes to Unicode)
 //!
-//! The Macintosh variant (U+F884 to U+F89E) is not included because only one
-//! of the two sources covers it.
+//! Macintosh Thai fonts stored the same 27 glyphs at U+F884 to U+F89E. That
+//! table was checked entry by entry against two sources, and all 27 entries
+//! agree:
+//!
+//! * HarfBuzz, `src/hb-ot-shaper-thai.cc` (the Mac column of the same tables)
+//! * "Thai Script Shaping" by Theppitak Karoonboonyanan,
+//!   <https://linux.thai.net/~thep/th-otf/shaping.html> (the Mac PUA column,
+//!   taken from vendor fonts); its 8-bit Mac column matches Apple's own
+//!   `VENDORS/APPLE/THAI.TXT` at unicode.org for the 22 glyphs that table has
+//!
+//! The two may not be fully independent (both date from early 2012), but
+//! HarfBuzz has used the table to draw these fonts in web browsers since.
 
 use alloc::vec::Vec;
 
@@ -51,13 +61,41 @@ pub(crate) fn pua_to_thai(c: char) -> Option<char> {
         0xF718 => 0x0E38, // ุ shifted down
         0xF719 => 0x0E39, // ู shifted down
         0xF71A => 0x0E3A, // ฺ shifted down
+        // Macintosh fonts, same glyphs in another range
+        0xF884 => 0x0E31, // ั shifted left
+        0xF885 => 0x0E34, // ิ shifted left
+        0xF886 => 0x0E35, // ี shifted left
+        0xF887 => 0x0E36, // ึ shifted left
+        0xF888 => 0x0E37, // ื shifted left
+        0xF889 => 0x0E47, // ็ shifted left
+        0xF88A => 0x0E48, // ่ shifted left
+        0xF88B => 0x0E48, // ่ shifted down
+        0xF88C => 0x0E48, // ่ shifted down and left
+        0xF88D => 0x0E49, // ้ shifted left
+        0xF88E => 0x0E49, // ้ shifted down
+        0xF88F => 0x0E49, // ้ shifted down and left
+        0xF890 => 0x0E4A, // ๊ shifted left
+        0xF891 => 0x0E4A, // ๊ shifted down
+        0xF892 => 0x0E4A, // ๊ shifted down and left
+        0xF893 => 0x0E4B, // ๋ shifted left
+        0xF894 => 0x0E4B, // ๋ shifted down
+        0xF895 => 0x0E4B, // ๋ shifted down and left
+        0xF896 => 0x0E4C, // ์ shifted left
+        0xF897 => 0x0E4C, // ์ shifted down
+        0xF898 => 0x0E4C, // ์ shifted down and left
+        0xF899 => 0x0E4D, // ํ shifted left
+        0xF89A => 0x0E0D, // ญ without its lower part
+        0xF89B => 0x0E38, // ุ shifted down
+        0xF89C => 0x0E39, // ู shifted down
+        0xF89D => 0x0E3A, // ฺ shifted down
+        0xF89E => 0x0E10, // ฐ without its lower part
         _ => return None,
     };
     char::from_u32(t)
 }
 
 pub(crate) fn is_thai_pua(c: char) -> bool {
-    ('\u{F700}'..='\u{F71A}').contains(&c)
+    ('\u{F700}'..='\u{F71A}').contains(&c) || ('\u{F884}'..='\u{F89E}').contains(&c)
 }
 
 /// Thai letters, vowels and marks. Thai digits are left out on purpose: the

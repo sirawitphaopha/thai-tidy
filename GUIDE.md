@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.1.4: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.1.5: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -207,7 +207,7 @@ assert_eq!(normalize_with("ตอนที่ 12 เด็กๆ…", mine), "�
 
 ### Every option
 
-**`fix_pdf_codes(bool)`** turns the codes left by old Thai PDF fonts (U+F700 to U+F71A) back into Thai letters. Codes next to each other form one group, and a group is converted only when it touches real Thai text, or when it holds a tail-less ฐ or ญ together with another code, because icon fonts use the same range.
+**`fix_pdf_codes(bool)`** turns the codes left by old Thai PDF fonts back into Thai letters: Windows fonts used U+F700 to U+F71A, Mac fonts U+F884 to U+F89E, the same 27 glyphs in each set. Codes next to each other form one group, and a group is converted only when it touches real Thai text, or when it holds a tail-less ฐ or ญ together with another code, because icon fonts use the same range.
 
 ```rust
 use thai_tidy::normalize;
@@ -222,6 +222,9 @@ assert_eq!(normalize("icon \u{F70A}\u{F70B} here"), "icon \u{F70A}\u{F70B} here"
 
 // ฐุ written entirely in old codes converts, because the group holds a consonant
 assert_eq!(normalize("\u{F700}\u{F718}"), "ฐุ");
+
+// the same word from a Mac font
+assert_eq!(normalize("ป\u{F88C}าไม\u{F88E}ที\u{F88A}สูง"), "ป่าไม้ที่สูง");
 ```
 
 **`remove_invisible(bool)`** removes characters you cannot see: zero width space, zero width joiner, zero width non-joiner, word joiner, byte order mark and soft hyphen. A zero width joiner between two emoji stays, because it is part of the emoji, as in the family 👨‍👩‍👧.
@@ -621,6 +624,14 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.1.5 (2026-12-09)
+
+New
+
+- `fix_pdf_codes` also turns the old PDF codes of Mac fonts (U+F884 to U+F89E) back into Thai, the same 27 glyphs as the Windows set, checked against HarfBuzz and linux.thai.net
+- Corpus tests: an old poem in the public domain and everyday sentences, broken on purpose in six ways tens of thousands of times, must come back exactly (`tests/corpus.rs`)
+- GitHub runs the tests, clippy, Rust 1.82, a `no_std` build and the try-it page on every push
 
 ### 0.1.4 (2026-12-09)
 

@@ -2,6 +2,8 @@
 
 **English** | [ไทย](README.th.md)
 
+[![CI](https://github.com/sirawitphaopha/thai-tidy/actions/workflows/ci.yml/badge.svg)](https://github.com/sirawitphaopha/thai-tidy/actions/workflows/ci.yml)
+
 **[Try it in your browser](https://sirawitphaopha.github.io/thai-tidy/demo/)** — paste any Thai text and see every repair, with nothing to install.
 
 Thai text often looks perfect on screen while the characters underneath are in the wrong order. A reader never notices, but search, comparison and sorting quietly fail: `เเม่` typed with two `เ` is not the word `แม่`, and a tone mark typed before its vowel makes a different string from the correct one. `thai-tidy` puts such text back into the standard order, and can also tidy the writing style of a whole manuscript so it reads consistently. It is made for novels, subtitles and file names.
@@ -22,6 +24,23 @@ assert_eq!(
 
 The full guide, with every function, every option and the version history, is in [GUIDE.md](GUIDE.md).
 
+## What's new
+
+**0.1.5**
+
+- Old PDF codes from Mac fonts (U+F884 to U+F89E) are turned back into Thai too, by the same option `fix_pdf_codes`
+- New corpus tests: an old poem in the public domain and everyday sentences, broken on purpose tens of thousands of times, all come back exactly
+- Every push to GitHub runs the tests, clippy, the oldest supported Rust, a `no_std` build and the try-it page
+
+**Earlier versions**
+
+- **0.1.4** read `. . .` as an ellipsis (`spaced_dots`, off by default) · a guide for Word files
+- **0.1.3** the subtitle preset `Options::subtitle()` · two search fixes
+- **0.1.2** `search_key` and `find_all`: text typed with the wrong codes is still found
+- **0.1.1** `normalize_changes` (proposed text for every repair) · `drop_orphan_marks` · the try-it page
+
+Every version in detail: [GUIDE.md](GUIDE.md), section 9.
+
 ## Part 1: encoding repairs (always on)
 
 These mistakes look identical to the correct text but are stored differently. Text that is already correct is never changed, not even by one character.
@@ -40,7 +59,7 @@ These mistakes look identical to the correct text but are stored differently. Te
 
 ### Codes from old Thai PDF fonts
 
-Thai fonts made before OpenType kept their lowered and shifted tone marks, and the forms of ญ and ฐ without their tails, in the private use area from U+F700 to U+F71A. Copy text out of a PDF that uses such a font and you get strange symbols where the tone marks should be. All 27 of these codes are turned back into ordinary Thai letters.
+Thai fonts made before OpenType kept their lowered and shifted tone marks, and the forms of ญ and ฐ without their tails, in the private use area: Windows fonts from U+F700 to U+F71A, Mac fonts from U+F884 to U+F89E. Copy text out of a PDF that uses such a font and you get strange symbols where the tone marks should be. All 27 codes of each set are turned back into ordinary Thai letters.
 
 The table was checked entry by entry against two independent sources, HarfBuzz (`hb-ot-shaper-thai.cc`) and libthai (`thrend.c` with `thwchar.c`), and every entry agrees. The Macintosh set (U+F884 to U+F89E) is not included yet, because only one of the sources covers it.
 
@@ -187,7 +206,9 @@ The tests come in sets:
   - the text comes back unchanged exactly when no real repair is reported (`Unfixed` warnings aside), and every reported position points to the right place
   - no `เเ`, invisible character, odd space or double space survives when its option is on
   - text cut into random pieces comes back as just as many pieces, which joined together equal the text repaired in one go
+- Clean Thai texts broken on purpose, the way real text goes wrong (two sara e for sara ae, marks out of order, split sara am, doubled marks, invisible characters, old PDF codes), must come back exactly: an old poem in the public domain and everyday sentences, tens of thousands of breaks in all (`tests/corpus.rs`, texts in `tests/data/`)
 - Every code example in both guides runs as a test
+- On GitHub every push runs the tests, clippy, a build with the oldest supported Rust, a `no_std` build and the try-it page (`.github/workflows/ci.yml`)
 
 ```text
 cargo test --all-features

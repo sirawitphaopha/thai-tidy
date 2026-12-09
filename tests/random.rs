@@ -23,6 +23,7 @@ const POOL: &[char] = &[
     '"', '\'', '\u{201C}', '\u{201D}', '\u{2018}', '\u{2019}', // quotes
     'a', 'b', 's', 'Z', '1', '9', // Latin and digits
     '\u{F70A}', '\u{F705}', '\u{F701}', '\u{F718}', '\u{F70F}', // old PDF codes
+    '\u{F88B}', '\u{F88C}', '\u{F885}', '\u{F89B}', '\u{F89E}', // the same from Mac fonts
     '\u{1F468}', '\u{1F469}', '\u{200D}', '\u{FE0F}', // emoji and the joiner
     'โ', 'ไ', // more leading vowels
 ];
