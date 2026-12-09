@@ -96,6 +96,21 @@ fn digits_inside_english_words_are_left_alone() {
     assert_eq!(normalize_with("ตอน ๓", arabic), "ตอน 3");
 }
 
+#[test]
+fn times_convert_unless_english_letters_touch_them() {
+    let thai = Options::new().digits(Digits::Thai);
+    // a time on its own, or with Thai around it, converts whole
+    assert_eq!(normalize_with("เวลา 10:30 น.", thai), "เวลา ๑๐:๓๐ น.");
+    assert_eq!(normalize_with("10.30 น.", thai), "๑๐.๓๐ น.");
+    // letters joined to the time make it a code: the whole block stays
+    assert_eq!(normalize_with("นัด 10:30PM นะ", thai), "นัด 10:30PM นะ");
+    assert_eq!(normalize_with("นัด 10:30am นะ", thai), "นัด 10:30am นะ");
+    stable(thai, "นัด 10:30PM นะ");
+    // the other way the same: Thai digits joined to English letters stay
+    let arabic = Options::new().digits(Digits::Arabic);
+    assert_eq!(normalize_with("เวลา ๑๐:๓๐ น.", arabic), "เวลา 10:30 น.");
+    assert_eq!(normalize_with("๑๐:๓๐PM", arabic), "๑๐:๓๐PM");
+}
 // ---- New in this round: pieces, warning levels, quote scope ---------------
 
 use thai_tidy::{normalize_pieces, FixKind, Level, QuoteScope};

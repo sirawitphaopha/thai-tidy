@@ -17,7 +17,7 @@ pub(super) fn ellipsis(st: &mut State<'_>, c: char) -> bool {
             }
             let from = st.here();
             st.out.push(ELLIPSIS, from);
-            st.fix_range(FixKind::Ellipsis, st.i, st.i + run - 1);
+            st.fix_range_joined(FixKind::Ellipsis, st.i, st.i + run - 1);
             st.i += run;
             true
         }
@@ -68,7 +68,7 @@ fn spaced_dots(st: &mut State<'_>) -> bool {
             st.out.push('.', from);
         }
     }
-    st.fix_range(FixKind::Ellipsis, st.i, last);
+    st.fix_range_joined(FixKind::Ellipsis, st.i, last);
     st.i = last + 1;
     true
 }

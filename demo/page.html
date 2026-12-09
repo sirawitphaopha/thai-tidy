@@ -2,6 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
+<meta name="source-hash" content="/*SOURCE_HASH*/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>thai-tidy web</title>
 <style>
@@ -444,12 +445,10 @@ let current = -1;
 let fileName = "";
 let preset = "novel";
 const undoStack = [];
-const PRESETS = {
-  novel:    { fix_pdf_codes: 1, remove_invisible: 1, drop_orphan_marks: 0, unify_spaces: 1, collapse_spaces: 1, tight_quotes: 1, quote_scope: 0, spaced_dots: 0, yamok: 1, ellipsis: 1, quotes: 1, digits: 0 },
-  subtitle: { fix_pdf_codes: 1, remove_invisible: 1, drop_orphan_marks: 0, unify_spaces: 1, collapse_spaces: 1, tight_quotes: 0, quote_scope: 0, spaced_dots: 0, yamok: 1, ellipsis: 0, quotes: 0, digits: 0 },
-  new:      { fix_pdf_codes: 1, remove_invisible: 0, drop_orphan_marks: 0, unify_spaces: 0, collapse_spaces: 0, tight_quotes: 0, quote_scope: 0, spaced_dots: 0, yamok: 1, ellipsis: 0, quotes: 0, digits: 0 },
-  encoding: { fix_pdf_codes: 1, remove_invisible: 0, drop_orphan_marks: 0, unify_spaces: 0, collapse_spaces: 0, tight_quotes: 0, quote_scope: 0, spaced_dots: 0, yamok: 0, ellipsis: 0, quotes: 0, digits: 0 },
-};
+// The presets come from the crate itself (preset_flags in the bridge), so
+// they can never drift from Options::novel() and the others.
+const PRESET_NAMES = ["novel", "subtitle", "new", "encoding"];
+const PRESETS = Object.fromEntries(PRESET_NAMES.map((k) => [k, {}]));
 const BITS = ["fix_pdf_codes", "remove_invisible", "drop_orphan_marks", "unify_spaces", "collapse_spaces", "tight_quotes", "quote_scope", "spaced_dots"];
 const TWO = { yamok: 8, ellipsis: 10, quotes: 12, digits: 14 };
 let opts = { ...PRESETS.novel };
@@ -496,6 +495,16 @@ async function loadWasm() {
   const bin = Uint8Array.from(atob(WASM_BASE64), (c) => c.charCodeAt(0));
   const { instance } = await WebAssembly.instantiate(bin, {});
   wasm = instance.exports;
+  PRESET_NAMES.forEach((k, n) => { PRESETS[k] = unpack(wasm.preset_flags(n)); });
+  opts = { ...PRESETS[preset] };
+  buildOptions();
+}
+
+function unpack(f) {
+  const o = {};
+  BITS.forEach((k, i) => { o[k] = (f >> i) & 1; });
+  for (const [k, shift] of Object.entries(TWO)) o[k] = (f >> shift) & 3;
+  return o;
 }
 
 function flags() {

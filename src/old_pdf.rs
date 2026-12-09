@@ -28,7 +28,6 @@
 
 use alloc::vec::Vec;
 
-use crate::glyphs::is_line_break;
 use crate::syllable::is_thai_consonant;
 
 /// Map a Windows Thai PUA code to the Thai character it stands for.
@@ -100,9 +99,12 @@ pub(crate) fn is_thai_pua(c: char) -> bool {
 
 /// Thai letters, vowels and marks. Thai digits are left out on purpose: the
 /// digit option can turn them into Arabic digits, and the answer here must
-/// not depend on that.
+/// not depend on that. So are mai yamok (ๆ), paiyannoi (ฯ) and the baht sign
+/// (฿): no vowel or tone mark ever sits on them, and spaces around ๆ come and
+/// go with the yamok option and with search keys, which would make the
+/// answer change between runs.
 fn is_thai_letter_or_mark(c: char) -> bool {
-    ('\u{0E01}'..='\u{0E4E}').contains(&c)
+    ('\u{0E01}'..='\u{0E4E}').contains(&c) && !matches!(c, '\u{0E2F}' | '\u{0E3F}' | '\u{0E46}')
 }
 
 /// Is this neighbour of a group of PDF codes a real Thai letter or mark?
@@ -112,10 +114,12 @@ pub(crate) fn touches_thai(c: Option<char>) -> bool {
 
 /// Decide which old PDF codes to turn into Thai.
 ///
-/// Codes that sit next to each other (spaces and removed invisible
+/// Codes that sit right next to each other (only removed invisible
 /// characters in between are looked past) form one group, and a group is
 /// converted as a whole or not at all. A group is converted when it touches a
-/// real Thai letter or mark on either side, or when it holds one of the two
+/// real Thai letter or mark on either side with nothing between, not even a
+/// space: a tone mark that lands after a space belongs to no consonant, so a
+/// code there stays as it is. A group is also converted when it holds one of the two
 /// tail-less consonants (ฐ ญ) plus at least one more code, because a
 /// consonant with its marks is a Thai syllable while loose tone marks alone
 /// are more likely icons. Deciding per group keeps the result stable: a
@@ -125,15 +129,13 @@ pub(crate) fn pua_runs_to_convert(raw: &[char], dropped: &[bool]) -> Vec<bool> {
     if !raw.iter().any(|&c| is_thai_pua(c)) {
         return convert;
     }
-    let skippable = |k: usize, c: char| {
-        dropped.get(k) == Some(&true) || (c.is_whitespace() && !is_line_break(c))
-    };
+    let skippable = |k: usize| dropped.get(k) == Some(&true);
     // Significant characters with their input positions.
     let sig: Vec<(usize, char)> = raw
         .iter()
         .copied()
         .enumerate()
-        .filter(|&(k, c)| !skippable(k, c))
+        .filter(|&(k, _)| !skippable(k))
         .collect();
     let mut g = 0;
     while g < sig.len() {

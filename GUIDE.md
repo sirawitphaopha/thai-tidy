@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.1.5: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.1.6: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -132,7 +132,7 @@ The [try-it page](demo/) is built on this function.
 
 ### search_key and find_all
 
-For searching, not for showing. `search_key` turns a text into one form so that two texts that look the same on screen compare equal, even when their characters differ underneath: `เเ` typed for `แ`, marks in the wrong order, invisible characters, odd or repeated spaces, mai yamok (ๆ) with or without spaces, Thai or Arabic digits, curly or straight quotes, `…` or `...`, upper or lower case. Words that really differ keep different keys.
+For searching, not for showing. `search_key` turns a text into one form so that two texts that look the same on screen compare equal, even when their characters differ underneath: `เเ` typed for `แ`, marks in the wrong order, invisible characters, odd or repeated spaces, mai yamok (ๆ) with or without spaces, Thai or Arabic digits, curly or straight quotes, `…`, `...` or `. . .`, upper or lower case. Words that really differ keep different keys.
 
 `find_all` searches a text by these keys and returns where each match sits in the text as typed, as byte ranges, so the range is ready for highlighting.
 
@@ -149,6 +149,29 @@ assert_eq!(found, ["เเม่", "แม่"]);                     // the mis
 ```
 
 Good for a search box over file names or titles, finding repeated words in subtitles, or matching names typed by different people. The try-it page uses `find_all` for its search box.
+
+**What counts as the same is yours to choose.** `search_key_with` and `find_all_with` take a `SearchOptions`. Its field `repairs` is an ordinary `Options` (the repairs made first), and four switches fold characters one at a time afterwards: `same_quotes`, `same_digits`, `ignore_case` and `ignore_yamok_spaces`. `SearchOptions::new()` has everything on, and is what `search_key` and `find_all` use.
+
+```rust
+use thai_tidy::{find_all_with, search_key_with, SearchOptions};
+
+// keep Thai and Arabic digits apart
+let apart = SearchOptions::new().same_digits(false);
+assert_ne!(search_key_with("ตอนที่ ๑๒", apart), search_key_with("ตอนที่ 12", apart));
+
+// match case exactly
+let exact = SearchOptions::new().ignore_case(false);
+let text = "Shin GODZILLA, shin godzilla";
+let found: Vec<&str> = find_all_with(text, "shin", exact).into_iter().map(|r| &text[r]).collect();
+assert_eq!(found, ["shin"]);
+
+// do not read `. . .` as an ellipsis
+let o = SearchOptions::new();
+let literal = o.repairs(o.repairs.spaced_dots(false));
+assert!(find_all_with("ไปนอน. . .", "ไปนอน...", literal).is_empty());
+```
+
+A repair that looks at neighbours can give one character different keys in different places. The default keeps one on purpose: `. . .` reads as an ellipsis, so `...` finds it, while a needle of only part of the run (`. .`) does not.
 
 ### is_normalized and is_normalized_with
 
@@ -207,7 +230,7 @@ assert_eq!(normalize_with("ตอนที่ 12 เด็กๆ…", mine), "�
 
 ### Every option
 
-**`fix_pdf_codes(bool)`** turns the codes left by old Thai PDF fonts back into Thai letters: Windows fonts used U+F700 to U+F71A, Mac fonts U+F884 to U+F89E, the same 27 glyphs in each set. Codes next to each other form one group, and a group is converted only when it touches real Thai text, or when it holds a tail-less ฐ or ญ together with another code, because icon fonts use the same range.
+**`fix_pdf_codes(bool)`** turns the codes left by old Thai PDF fonts back into Thai letters: Windows fonts used U+F700 to U+F71A, Mac fonts U+F884 to U+F89E, the same 27 glyphs in each set. Codes right next to each other form one group, and a group is converted only when it touches real Thai text with nothing between, not even a space (a tone mark after a space would belong to no consonant; ๆ ฯ ฿ do not count, no mark sits on them), or when it holds a tail-less ฐ or ญ together with another code, because icon fonts use the same range.
 
 ```rust
 use thai_tidy::normalize;
@@ -436,7 +459,7 @@ Every kind of repair has a level that says whether a person should look at it. A
 | `Quote` | Sure | A quotation mark changed | `"` to `“` |
 | `QuoteSpacing` | Sure | A space inside quotes removed | `“ ไป ”` to `“ไป”` |
 | `Digit` | Sure | A digit converted | `๑` to `1` |
-| `TagMoved` | Check | A syllable cut by a tag had to be repaired, so it moved whole into its consonant's piece (section 5) | |
+| `TagMoved` | Check | A syllable cut by a tag had to be repaired, so it moved whole into its consonant's piece, or an ellipsis ran across a tag and now stands in the first piece (section 5) | |
 | `OrphanMarkRemoved` | Check | Only with `drop_orphan_marks`: a vowel or tone mark with no consonant in front was removed. It may have belonged to a lost letter | `่สวัสดี` to `สวัสดี` |
 | `OrphanMark` | Unfixed | A vowel or tone mark with no consonant in front | a tone mark at the start of a line, after a space, after a leading vowel |
 | `RepeatedLeadingVowel` | Unfixed | A leading vowel typed twice | `โโ` `ใใ` `ไไ` `แแ` |
@@ -488,6 +511,7 @@ The crate knows nothing about tags of any kind; it sees only the text a person s
 - The pieces are repaired as one sentence, so a word cut by a tag is still seen as one word
 - Text that needs no repair stays in its own piece
 - A syllable cut by a tag that has to be repaired moves whole into the piece of its consonant, with a `TagMoved` repair at level `Check` asking for the tag to be looked at
+- An ellipsis written across a tag (`. {\i1}. .` read as `…`, or `.{\i1}..`) lands in the piece of its first dot, with the same `TagMoved` repair
 - Joined back together, the pieces always equal the text repaired in one go (the randomised tests make sure of it)
 
 ```rust
@@ -624,6 +648,18 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.1.6 (2026-12-09)
+
+New
+
+- `search_key_with` and `find_all_with` take a `SearchOptions`, so what counts as the same is configurable: the repairs, and the switches `same_quotes`, `same_digits`, `ignore_case`, `ignore_yamok_spaces`
+- Search keys read `. . .` as an ellipsis, so `...` and `…` find it, and the range covers the whole run
+- An ellipsis written across a tag in `normalize_pieces` now comes with a `TagMoved` repair (level `Check`); before, the tag moved with no warning
+
+Fixed
+
+- `fix_pdf_codes` no longer looks past spaces: `ก` then a space then a code used to give a tone mark standing alone after the space. A code now converts only right next to a Thai letter or mark, and ๆ ฯ ฿ do not count
 
 ### 0.1.5 (2026-12-09)
 

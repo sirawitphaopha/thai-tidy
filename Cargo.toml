@@ -1,6 +1,6 @@
 [package]
 name = "thai-tidy"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2021"
 rust-version = "1.82"
 description = "Fix Thai typing and encoding mistakes (เเ to แ, misordered tone marks, duplicated marks, decomposed sara am) and optionally tidy style: mai yamok spacing, ellipsis, curly quotes, digits, spaces"

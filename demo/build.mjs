@@ -2,17 +2,87 @@
 // base64-encoded, inside page.html, giving one file (index.html) that opens
 // straight from the disk or from GitHub Pages.
 //
-//   node demo/build.mjs            compile, then write demo/index.html
+//   node demo/build.mjs              compile, then write demo/index.html
 //   node demo/build.mjs <file.wasm>  use an already compiled file
+//   node demo/build.mjs --check      write nothing; fail when demo/index.html
+//                                    is out of date (page.html, a version,
+//                                    or any Rust source changed since it
+//                                    was built)
 //
 // Uses CARGO_TARGET_DIR when it is set.
+//
+// The check does not compile: the same Rust gives different bytes on
+// different compilers, so instead the page carries a hash of every source
+// file it was built from, and the check compares that hash and every byte of
+// the page around the embedded WebAssembly.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, "..");
+const read = (file) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+
+// The page shows its own version and the crate version it runs, both read from Cargo.toml.
+const versionOf = (file) => {
+  const m = read(file).match(/^\[package\][\s\S]*?^version\s*=\s*"([^"]+)"/m);
+  if (!m) throw new Error(`no version in ${file}`);
+  return m[1];
+};
+
+// Every file the WebAssembly is built from, line endings made plain so a
+// Windows checkout and a Linux one give the same hash.
+const rustFiles = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? rustFiles(join(dir, e.name)) : e.name.endsWith(".rs") ? [join(dir, e.name)] : [],
+  );
+const sourceHash = () => {
+  const files = [join(root, "Cargo.toml"), join(here, "Cargo.toml"), ...rustFiles(join(root, "src")), ...rustFiles(join(here, "src"))]
+    .map((f) => relative(root, f).replaceAll("\\", "/"))
+    .sort();
+  const h = createHash("sha256");
+  for (const f of files) h.update(`${f}\n${read(join(root, f))}\n`);
+  return h.digest("hex").slice(0, 16);
+};
+
+const marker = "/*WASM_BASE64*/";
+const page = read(join(here, "page.html"));
+if (page.split(marker).length !== 2) {
+  throw new Error(`page.html must hold ${marker} exactly once`);
+}
+const webVersion = versionOf(join(here, "Cargo.toml"));
+const crateVersion = versionOf(join(root, "Cargo.toml"));
+const hash = sourceHash();
+const [before, after] = page
+  .replaceAll("/*WEB_VERSION*/", webVersion)
+  .replaceAll("/*CRATE_VERSION*/", crateVersion)
+  .replaceAll("/*SOURCE_HASH*/", hash)
+  .split(marker);
+
+if (process.argv[2] === "--check") {
+  const old = read(join(here, "index.html")).match(/<meta name="source-hash" content="([0-9a-f]+)">/);
+  // Compare the page with the hash it was built with, so a changed hash is
+  // reported once, below, and not also as a changed page.
+  const built = read(join(here, "index.html")).replace(/(<meta name="source-hash" content=")[0-9a-f]+/, `$1${hash}`);
+  const wasm = built.slice(before.length, built.length - after.length);
+  const problems = [];
+  if (!built.startsWith(before) || !built.endsWith(after) || !/^[A-Za-z0-9+/=]+$/.test(wasm)) {
+    problems.push("the page differs from page.html or from the versions in Cargo.toml");
+  }
+  if (!old || old[1] !== hash) {
+    problems.push(`the Rust sources changed since the page was built (hash ${old ? old[1] : "missing"}, now ${hash})`);
+  }
+  if (problems.length) {
+    console.error(`demo/index.html is out of date: ${problems.join("; ")}. Run: node demo/build.mjs`);
+    process.exit(1);
+  }
+  console.log(`demo/index.html is up to date · web ${webVersion} · crate ${crateVersion} · sources ${hash}`);
+  process.exit(0);
+}
+
 let wasmPath = process.argv[2];
 if (!wasmPath) {
   execFileSync("cargo", ["build", "--release", "--target", "wasm32-unknown-unknown", "-j", "1"], {
@@ -22,24 +92,7 @@ if (!wasmPath) {
   const target = process.env.CARGO_TARGET_DIR || join(here, "target");
   wasmPath = join(target, "wasm32-unknown-unknown", "release", "thai_tidy_demo.wasm");
 }
-
 const wasm = readFileSync(wasmPath);
-const page = readFileSync(join(here, "page.html"), "utf8");
-const marker = "/*WASM_BASE64*/";
-if (page.split(marker).length !== 2) {
-  throw new Error(`page.html must hold ${marker} exactly once`);
-}
-// The page shows its own version and the crate version it runs, both read from Cargo.toml.
-const versionOf = (file) => {
-  const m = readFileSync(file, "utf8").match(/^\[package\][\s\S]*?^version\s*=\s*"([^"]+)"/m);
-  if (!m) throw new Error(`no version in ${file}`);
-  return m[1];
-};
-const webVersion = versionOf(join(here, "Cargo.toml"));
-const crateVersion = versionOf(join(here, "..", "Cargo.toml"));
-const html = page
-  .replace(marker, wasm.toString("base64"))
-  .replaceAll("/*WEB_VERSION*/", webVersion)
-  .replaceAll("/*CRATE_VERSION*/", crateVersion);
+const html = before + wasm.toString("base64") + after;
 writeFileSync(join(here, "index.html"), html);
-console.log(`demo/index.html: ${html.length} bytes (WebAssembly ${wasm.length} bytes) · web ${webVersion} · crate ${crateVersion}`);
+console.log(`demo/index.html: ${html.length} bytes (WebAssembly ${wasm.length} bytes) · web ${webVersion} · crate ${crateVersion} · sources ${hash}`);

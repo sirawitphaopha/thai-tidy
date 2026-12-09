@@ -79,6 +79,53 @@ pub extern "C" fn find(text_len: usize, needle_len: usize) -> usize {
     })
 }
 
+/// The flags of a preset, so the page takes the presets from the crate
+/// instead of keeping its own copy: 0 novel, 1 subtitle, 2 new, anything
+/// else encoding_only.
+#[allow(unsafe_code)] // only for #[no_mangle]: the page finds the function by name
+#[no_mangle]
+pub extern "C" fn preset_flags(n: u32) -> u32 {
+    flags(preset(n))
+}
+
+fn preset(n: u32) -> Options {
+    match n {
+        0 => Options::novel(),
+        1 => Options::subtitle(),
+        2 => Options::new(),
+        _ => Options::encoding_only(),
+    }
+}
+
+/// The options packed into flags, the reverse of [`options`].
+fn flags(o: Options) -> u32 {
+    let bit = |on: bool, n: u32| u32::from(on) << n;
+    bit(o.fix_pdf_codes, 0)
+        | bit(o.remove_invisible, 1)
+        | bit(o.drop_orphan_marks, 2)
+        | bit(o.unify_spaces, 3)
+        | bit(o.collapse_spaces, 4)
+        | bit(o.tight_quotes, 5)
+        | bit(o.quote_scope == QuoteScope::Text, 6)
+        | bit(o.spaced_dots, 7)
+        | (u32::from(o.yamok == Yamok::Spaced) << 8)
+        | (match o.ellipsis {
+            Ellipsis::Char => 1,
+            Ellipsis::Dots => 2,
+            _ => 0,
+        } << 10)
+        | (match o.quotes {
+            Quotes::Curly => 1,
+            Quotes::Straight => 2,
+            _ => 0,
+        } << 12)
+        | (match o.digits {
+            Digits::Arabic => 1,
+            Digits::Thai => 2,
+            _ => 0,
+        } << 14)
+}
+
 fn hits(text: &str, needle: &str) -> String {
     let mut s = String::from("{\"hits\":[");
     let mut chars_before = 0;
@@ -202,5 +249,19 @@ mod tests {
         assert_eq!(o.ellipsis, Ellipsis::Dots);
         assert_eq!(o.digits, Digits::Arabic);
         assert!(options(1 << 7).spaced_dots && !o.spaced_dots);
+    }
+
+    #[test]
+    fn presets_go_through_the_flags_unchanged() {
+        for n in 0..4 {
+            assert_eq!(options(preset_flags(n)), preset(n), "preset {n}");
+        }
+        // every valid combination of flags comes back as it went in
+        for f in 0..(1u32 << 16) {
+            let valid = (f >> 9) & 1 == 0 && (f >> 10) & 3 != 3 && (f >> 12) & 3 != 3 && (f >> 14) & 3 != 3;
+            if valid {
+                assert_eq!(flags(options(f)), f, "{f:#x}");
+            }
+        }
     }
 }

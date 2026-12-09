@@ -2,7 +2,7 @@
 //! read from picture subtitles by OCR. Written for these tests (no text
 //! copied from anyone's subtitles or books), each with its expected fix.
 
-use thai_tidy::{normalize_pieces, normalize_report, normalize_with, FixKind, Level, Options};
+use thai_tidy::{normalize_pieces, normalize_report, normalize_with, Ellipsis, FixKind, Level, Options};
 
 #[test]
 fn typed_subtitle_lines() {
@@ -44,4 +44,26 @@ fn an_ass_line_with_tags_hidden_by_the_caller() {
         normalize_pieces(&["", "เด็กๆ", " วิ่งเเข่ง", "กัน", "..."], Options::new());
     assert_eq!(pieces, ["", "เด็ก ๆ", " วิ่งแข่ง", "กัน", "..."]);
     assert!(fixes.iter().all(|f| f.kind.level() == Level::Sure), "{fixes:?}");
+}
+
+#[test]
+fn an_ellipsis_across_pieces_asks_for_the_tag_to_be_checked() {
+    let spaced = Options::new().spaced_dots(true).ellipsis(Ellipsis::Char);
+    // ASS line: ไปนอน. {\i1}. .{\i0} จบ  (tags hidden by the caller)
+    let (pieces, fixes) = normalize_pieces(&["ไปนอน. ", ". .", " จบ"], spaced);
+    assert_eq!(pieces, ["ไปนอน…", "", " จบ"]);
+    assert!(fixes.iter().any(|f| f.kind == FixKind::TagMoved && f.kind.level() == Level::Check), "{fixes:?}");
+    assert!(fixes.iter().any(|f| f.kind == FixKind::Ellipsis), "{fixes:?}");
+
+    // three dots in a row, cut by a tag, the same
+    let chars = Options::new().ellipsis(Ellipsis::Char);
+    let (pieces, fixes) = normalize_pieces(&["รอ.", ".."], chars);
+    assert_eq!(pieces, ["รอ…", ""]);
+    assert!(fixes.iter().any(|f| f.kind == FixKind::TagMoved), "{fixes:?}");
+
+    // inside one piece nothing moves, so nothing to check
+    let (_, fixes) = normalize_pieces(&["รอ...", "ไป"], chars);
+    assert!(fixes.iter().all(|f| f.kind != FixKind::TagMoved), "{fixes:?}");
+    let (_, fixes) = normalize_pieces(&["ไปนอน. . .", " จบ"], spaced);
+    assert!(fixes.iter().all(|f| f.kind != FixKind::TagMoved), "{fixes:?}");
 }

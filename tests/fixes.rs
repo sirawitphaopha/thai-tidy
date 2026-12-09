@@ -275,6 +275,24 @@ fn mac_codes_follow_the_same_group_rules() {
 }
 
 #[test]
+fn pdf_codes_after_a_space_are_not_turned_into_loose_marks() {
+    // a tone mark after a space would belong to no consonant
+    for code in ['\u{F70A}', '\u{F88B}'] {
+        assert_eq!(normalize(&format!("ก {code}")), format!("ก {code}"));
+        assert_eq!(normalize(&format!("{code} ก")), format!("{code} ก"));
+        // right next to the consonant they still convert
+        assert_eq!(normalize(&format!("ก{code}")), "ก\u{0E48}");
+    }
+    // a word with codes, then a space, then more Thai: each word on its own
+    assert_eq!(normalize("ป\u{F705}า ไม\u{F70B}"), "ป่า ไม้");
+    // ๆ ฯ ฿ carry no marks, so a code next to them stays
+    for sign in ['ๆ', 'ฯ', '฿'] {
+        let text = format!("{sign}\u{F70A}");
+        assert_eq!(normalize_with(&text, Options::encoding_only()), text);
+    }
+}
+
+#[test]
 fn report_positions_are_character_indexes() {
     // "AB " is 3 characters; the fix starts at index 3.
     let text = format!("AB {E}{E}ม");

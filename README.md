@@ -26,6 +26,12 @@ The full guide, with every function, every option and the version history, is in
 
 ## What's new
 
+**0.1.6**
+
+- Search is configurable: `search_key_with` and `find_all_with` take a `SearchOptions` (what counts as the same), and `. . .` is found by `...`
+- An ellipsis written across a tag now asks for the tag to be checked (`TagMoved`)
+- Old PDF codes no longer turn into a tone mark standing alone after a space
+
 **0.1.5**
 
 - Old PDF codes from Mac fonts (U+F884 to U+F89E) are turned back into Thai too, by the same option `fix_pdf_codes`
@@ -154,7 +160,7 @@ for fix in &fixes {
 assert!(is_normalized("แม่น้ำ"));
 ```
 
-To search text that may be typed with the wrong codes, `search_key` gives one form for comparing (`เเม่` and `แม่` meet) and `find_all` returns where a needle sits in the text as typed.
+To search text that may be typed with the wrong codes, `search_key` gives one form for comparing (`เเม่` and `แม่` meet) and `find_all` returns where a needle sits in the text as typed. `search_key_with` and `find_all_with` take a `SearchOptions` to choose what counts as the same.
 
 For a checker with a "fix this" button on every point, `normalize_changes` gives each change with the text it proposes. The try-it page in [`demo/`](demo/) is built on it: open `demo/index.html` in a browser, paste a novel, and fix point by point or all at once. Everything runs on your computer.
 
@@ -229,7 +235,7 @@ One file per subject:
 | `src/style.rs` | The writing-style choices: mai yamok (ๆ), ellipsis, quotes, quote scope, digits |
 | `src/report.rs` | The repair report `Fix` `FixKind` and the three warning levels `Level` |
 | `src/changes.rs` | `normalize_changes` and `Change`: each change with the text it proposes |
-| `src/search.rs` | `search_key` and `find_all`: searching by one form of the text |
+| `src/search.rs` | `search_key` and `find_all` (and the `_with` forms with `SearchOptions`): searching by one form of the text |
 | `src/pieces.rs` | `normalize_pieces`, for text the caller has cut into pieces at its tags |
 | `src/syllable.rs` | One Thai syllable and the standard order of its marks |
 | `src/old_pdf.rs` | Codes left by old Thai PDF fonts, and which groups to convert |

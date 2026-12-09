@@ -5,6 +5,10 @@ on:
   push:
   pull_request:
 
+# Read the code, nothing more: no job here writes to the repository.
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -27,9 +31,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
       - uses: dtolnay/rust-toolchain@1.82
+      # The crate keeps no Cargo.lock, so every run picks the newest
+      # dependencies. Without this step a dependency that starts needing a
+      # newer Rust would turn this job red with no change on our side: the
+      # newer Cargo picks, for each dependency, the newest release that still
+      # supports the rust-version in Cargo.toml.
+      - name: Pick dependencies that support Rust 1.82
+        env:
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+        run: cargo +stable generate-lockfile
       - name: Build the library
-        run: cargo build --all-features
+        run: cargo +1.82 build --all-features --locked
 
   no-std:
     name: no_std build
@@ -50,9 +64,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-          components: clippy
+      - name: The committed page is up to date
+        run: node demo/build.mjs --check
       - name: Bridge tests
         working-directory: demo
         run: cargo test
-      - name: Build the page
+      - name: The page still builds
         run: node demo/build.mjs

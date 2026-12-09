@@ -1,7 +1,7 @@
 //! Search keys and finding text by them.
 
 use proptest::prelude::*;
-use thai_tidy::{find_all, normalize_with, search_key, Options};
+use thai_tidy::{find_all, find_all_with, normalize_with, search_key, search_key_with, Ellipsis, Options, SearchOptions};
 
 fn found<'a>(text: &'a str, needle: &str) -> Vec<&'a str> {
     find_all(text, needle).into_iter().map(|r| &text[r]).collect()
@@ -115,13 +115,69 @@ fn empty_or_missing_needle_finds_nothing() {
     assert!(find_all("", "แม่").is_empty());
 }
 
+#[test]
+fn spaced_dots_are_found_by_an_ellipsis_and_covered_whole() {
+    assert_eq!(found("ไปนอน. . . แล้ว", "ไปนอน..."), ["ไปนอน. . ."]);
+    assert_eq!(found("ไปนอน. . . แล้ว", "ไปนอน…"), ["ไปนอน. . ."]);
+    assert_eq!(found("ไปนอน… แล้ว", "ไปนอน. . ."), ["ไปนอน…"]);
+    // lists stay lists
+    assert!(found("1. 2. 3.", "...").is_empty());
+}
+
+#[test]
+fn every_fold_can_be_turned_off() {
+    let all = SearchOptions::new();
+    let pairs = [
+        ("ตอนที่ ๑๒", "ตอนที่ 12", all.same_digits(false)),
+        ("Shin", "shin", all.ignore_case(false)),
+        ("\u{201C}ไป\u{201D}", "\"ไป\"", all.same_quotes(false)),
+        ("เด็กๆ", "เด็ก ๆ", all.ignore_yamok_spaces(false)),
+        ("ไปนอน. . .", "ไปนอน...", all.repairs(all.repairs.spaced_dots(false))),
+        ("ไปนอน…", "ไปนอน...", all.repairs(all.repairs.ellipsis(Ellipsis::Keep))),
+        ("แม่", "แม่\u{200B}", all.repairs(all.repairs.remove_invisible(false))),
+    ];
+    for (a, b, off) in pairs {
+        assert_eq!(search_key(a), search_key(b), "{a:?} {b:?} meet by default");
+        assert_ne!(search_key_with(a, off), search_key_with(b, off), "{a:?} {b:?} stay apart");
+        assert!(find_all_with(a, b, off).is_empty() || a == b, "{a:?} {b:?}");
+    }
+}
+
+#[test]
+fn search_options_default_is_new() {
+    assert_eq!(SearchOptions::default(), SearchOptions::new());
+    assert_eq!(search_key_with("เเม่ ๑", SearchOptions::new()), search_key("เเม่ ๑"));
+}
+
 // ---- randomised ------------------------------------------------------------------
 
 const POOL: &[char] = &[
     'ก', 'น', 'ม', 'อ', 'เ', 'แ', 'า', 'ำ', '\u{0E34}', '\u{0E35}', '\u{0E38}', '\u{0E48}', '\u{0E49}',
     '\u{0E4D}', 'ๆ', '๑', '1', 'a', 'B', ' ', ' ', '\u{00A0}', '\u{200B}', '"', '\u{201C}', '.', '…',
-    '\u{F70A}',
+    '\u{F70A}', '\u{F88B}',
 ];
+
+fn is_pdf_code(c: char) -> bool {
+    ('\u{F700}'..='\u{F71A}').contains(&c) || ('\u{F884}'..='\u{F89E}').contains(&c)
+}
+
+/// A full stop next to a space somewhere in the text: `. . .` may be read
+/// as one run there.
+fn has_spaced_dot(s: &str) -> bool {
+    let v: Vec<char> = s.chars().collect();
+    v.windows(2).any(|w| (w[0] == '.' && w[1].is_whitespace()) || (w[0].is_whitespace() && w[1] == '.'))
+}
+
+/// The option sets the randomised tests run with: the default, everything
+/// off, and repairs with no style at all.
+fn option_sets() -> [SearchOptions; 3] {
+    let all = SearchOptions::new();
+    [
+        all,
+        all.same_quotes(false).same_digits(false).ignore_case(false).ignore_yamok_spaces(false),
+        all.repairs(Options::encoding_only()),
+    ]
+}
 
 fn text(max: usize) -> impl Strategy<Value = String> {
     proptest::collection::vec(proptest::sample::select(POOL), 0..max).prop_map(|v| v.into_iter().collect())
@@ -144,34 +200,39 @@ proptest! {
     /// overlaps, and its own key holds the needle's key.
     #[test]
     fn matches_are_real_and_hold_the_needle(s in text(40), n in text(4)) {
-        let ranges = find_all(&s, &n);
-        let needle = search_key(&n);
-        let mut last_end = 0;
-        for r in &ranges {
-            prop_assert!(s.is_char_boundary(r.start) && s.is_char_boundary(r.end));
-            prop_assert!(r.start >= last_end && r.start < r.end, "{:?}", ranges);
-            // Old PDF codes convert only next to Thai text, so a piece cut
-            // out on its own may not convert; such pieces are not compared.
-            let piece = &s[r.clone()];
-            if !piece.chars().any(|c| ('\u{F700}'..='\u{F71A}').contains(&c)) {
-                prop_assert!(search_key(piece).contains(&needle), "{:?} in {:?}: {:?}", n, s, piece);
+        for o in option_sets() {
+            let ranges = find_all_with(&s, &n, o);
+            let needle = search_key_with(&n, o);
+            let mut last_end = 0;
+            for r in &ranges {
+                prop_assert!(s.is_char_boundary(r.start) && s.is_char_boundary(r.end));
+                prop_assert!(r.start >= last_end && r.start < r.end, "{:?}", ranges);
+                // Old PDF codes convert only next to Thai text, and `. . .`
+                // only as a whole run, so a piece cut out on its own may
+                // read differently; such pieces are not compared.
+                let piece = &s[r.clone()];
+                if !piece.chars().any(is_pdf_code) && !(piece.contains('.') && has_spaced_dot(&s)) {
+                    prop_assert!(search_key_with(piece, o).contains(&needle), "{:?} in {:?}: {:?} with {:?}", n, s, piece, o);
+                }
+                last_end = r.end;
             }
-            last_end = r.end;
-        }
-        if needle.is_empty() {
-            prop_assert!(ranges.is_empty());
+            if needle.is_empty() {
+                prop_assert!(ranges.is_empty());
+            }
         }
     }
 
     /// A piece of the fixed text is always found again in the original.
     #[test]
     fn a_piece_of_the_key_is_found(s in text(40), from in 0usize..40, len in 1usize..5) {
-        let key: Vec<char> = search_key(&s).chars().collect();
-        let start = from.min(key.len());
-        let end = (start + len).min(key.len());
-        let piece: String = key[start..end].iter().collect();
-        if !search_key(&piece).is_empty() && search_key(&piece) == piece {
-            prop_assert!(!find_all(&s, &piece).is_empty(), "{:?} not found in {:?}", piece, s);
+        for o in option_sets() {
+            let key: Vec<char> = search_key_with(&s, o).chars().collect();
+            let start = from.min(key.len());
+            let end = (start + len).min(key.len());
+            let piece: String = key[start..end].iter().collect();
+            if !search_key_with(&piece, o).is_empty() && search_key_with(&piece, o) == piece {
+                prop_assert!(!find_all_with(&s, &piece, o).is_empty(), "{:?} not found in {:?} with {:?}", piece, s, o);
+            }
         }
     }
 }

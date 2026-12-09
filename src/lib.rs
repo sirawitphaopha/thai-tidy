@@ -119,7 +119,7 @@ pub use changes::{normalize_changes, Change};
 pub use options::Options;
 pub use pieces::normalize_pieces;
 pub use report::{Fix, FixKind, Level};
-pub use search::{find_all, search_key};
+pub use search::{find_all, find_all_with, search_key, search_key_with, SearchOptions};
 pub use style::{Digits, Ellipsis, QuoteScope, Quotes, Yamok};
 
 /// Fix Thai encoding mistakes and space mai yamok (ๆ) the Royal Institute

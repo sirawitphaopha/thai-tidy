@@ -145,6 +145,18 @@ impl State<'_> {
         let len = self.at(last).saturating_sub(start) + 1;
         self.rep.fix(kind, start, len);
     }
+
+    /// The same, for a repair whose whole output goes to the piece of its
+    /// first character: when the repaired part ran across pieces, whatever
+    /// sat between them (a tag) has moved, so a [`FixKind::TagMoved`] asks
+    /// for a look.
+    pub(crate) fn fix_range_joined(&mut self, kind: FixKind, first: usize, last: usize) {
+        self.fix_range(kind, first, last);
+        let home = self.piece(self.at(first));
+        if self.has_pieces() && (first..=last).any(|k| self.piece(self.at(k)) != home) {
+            self.fix_range(FixKind::TagMoved, first, last);
+        }
+    }
 }
 
 /// Is the invisible character at `k` to be removed?
