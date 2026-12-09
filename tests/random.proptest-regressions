@@ -1,0 +1,14 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 9255c49292f65d138c784e83e7e574dc7ec81dc0035da8813341bb6f8cdef747 # shrinks to s = "\u{f70a}\u{200b}ก"
+cc 51b86b1bd284cbf70a084feb49c06f8e668ef8acf14c00b018f4f61c817b0edb # shrinks to s = "ก'๑"
+cc e74d976bb7c3f143b00e14ea095f2fb7b82f61c01ff21b8babaa7fb172ddf4cf # shrinks to s = "๑'"
+cc 4b06df854ee95e85a4e81595da7d784fbfb0300884776e4152708a8c19f39936 # shrinks to s = "1\u{f70a} "
+cc 898f2eaeb652ba49d3762edb5a6c7e0640c0538b6cced15d7c4cbd551ec57c0d # shrinks to s = "' 1"
+cc bb87861d6fa56b288bd6af1fc5cc0f15b867e11546b1749760ae774fa52008d9 # shrinks to s = "‘๑ก‘ "
+cc 93c12e1c3b6edbfb9039a8850a38f8b081549c32fd0f79450c73969c884ac6f1 # shrinks to s = "\u{f70a} ๆ"
+cc 494ecd862c088f64dc21beacdd824b3f06ff18c98d0d1dde1aef9617ef0f1728 # shrinks to s = "'a 'aก'"

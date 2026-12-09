@@ -1,0 +1,6 @@
+/target
+Cargo.lock
+# Private notes live in the private repository only.
+/docs/
+/CLAUDE.md
+/.claude/

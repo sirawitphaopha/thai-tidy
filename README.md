@@ -1,0 +1,223 @@
+# thai-tidy
+
+**English** | [ไทย](README.th.md)
+
+Thai text often looks perfect on screen while the characters underneath are in the wrong order. A reader never notices, but search, comparison and sorting quietly fail: `เเม่` typed with two `เ` is not the word `แม่`, and a tone mark typed before its vowel makes a different string from the correct one. `thai-tidy` puts such text back into the standard order, and can also tidy the writing style of a whole manuscript so it reads consistently. It is made for novels, subtitles and file names.
+
+```rust
+use thai_tidy::{normalize, normalize_with, Options};
+
+assert_eq!(normalize("เเม่"), "แม่");            // two sara e (เ)  ->  sara ae (แ)
+assert_eq!(normalize("Hello น้ำ"), "Hello น้ำ"); // already correct: untouched
+assert_eq!(normalize("เด็กๆชอบ"), "เด็ก ๆ ชอบ");  // mai yamok (ๆ) spaced by default
+
+// the preset for novels
+assert_eq!(
+    normalize_with("\" ไปๆ มาๆ... \"  เขาว่า", Options::novel()),
+    "“ไป ๆ มา ๆ…” เขาว่า"
+);
+```
+
+The full guide, with every function, every option and the version history, is in [GUIDE.md](GUIDE.md).
+
+## Part 1: encoding repairs (always on)
+
+These mistakes look identical to the correct text but are stored differently. Text that is already correct is never changed, not even by one character.
+
+| Mistake | Stored as | Repaired to |
+| --- | --- | --- |
+| Two sara e (เ) typed for sara ae (แ) | `เ` `เ` `ม` `่` | `แ` `ม` `่` |
+| Tone mark before an upper vowel | `ข` `้` `ี` | `ข` `ี` `้` |
+| Tone mark before a lower vowel | `ป` `่` `ู` | `ป` `ู` `่` |
+| Sara am (ำ) before the tone mark | `น` `ำ` `้` | `น` `้` `ำ` |
+| Sara am (ำ) built from nikhahit (ํ) and sara aa (า) | `น` `้` `ํ` `า` | `น` `้` `ำ` |
+| The same mark typed twice | `ก` `่` `่` | `ก` `่` |
+| Two different tone marks on one consonant | `ก` `่` `้` | `ก` `้` (the last one wins, reported as a guess) |
+| Nikhahit (ํ) on top of sara am (ำ) | `ก` `ํ` `ำ` | `ก` `ำ` |
+| Codes left by old Thai PDF fonts | `ก` `U+F70A` | `ก` `่` |
+
+### Codes from old Thai PDF fonts
+
+Thai fonts made before OpenType kept their lowered and shifted tone marks, and the forms of ญ and ฐ without their tails, in the private use area from U+F700 to U+F71A. Copy text out of a PDF that uses such a font and you get strange symbols where the tone marks should be. All 27 of these codes are turned back into ordinary Thai letters.
+
+The table was checked entry by entry against two independent sources, HarfBuzz (`hb-ot-shaper-thai.cc`) and libthai (`thrend.c` with `thwchar.c`), and every entry agrees. The Macintosh set (U+F884 to U+F89E) is not included yet, because only one of the sources covers it.
+
+Some icon fonts use the same codes. Codes that sit next to each other (spaces between them are ignored) count as one group, and a group is converted only when it touches real Thai text, or when it holds a tail-less ญ or ฐ together with at least one more code. Two icons in an English sentence are therefore left alone. Turn the repair off with `fix_pdf_codes(false)`.
+
+## Part 2: writing style
+
+Only one style choice is on by default: mai yamok (ๆ) spaced the Royal Institute way, with a space on both sides. Everything else is off until you turn it on. To leave the style completely alone, use `Options::encoding_only()`.
+
+| Option | What it does |
+| --- | --- |
+| `remove_invisible` | Removes invisible characters picked up when copying from the web, such as zero width spaces and soft hyphens. The joiner inside an emoji (👨‍👩‍👧) is kept |
+| `unify_spaces` | Turns characters that only look like a space (a no-break space, for instance) into a plain space |
+| `collapse_spaces` | Turns two or more spaces in a row into one. Line breaks and tabs are left alone |
+| `yamok(Yamok::Spaced)` | **On by default.** Royal Institute spacing, `เด็ก ๆ ชอบ`. No space is added before closing punctuation such as `”` `!` `…`, nor after an opening bracket or quote, as in `(ๆ)`. A no-break space in front of ๆ counts as its space. Spaced is the only style offered |
+| `yamok(Yamok::Keep)` | Leaves mai yamok (ๆ) alone |
+| `ellipsis(Ellipsis::Char)` | Turns `...` or `....` into a single `…`. A deliberate `……` stays |
+| `ellipsis(Ellipsis::Dots)` | Turns `…` into three full stops |
+| `quotes(Quotes::Curly)` | Curly quotes `“ ”` `‘ ’`. Straight quotes become curly, and curly ones facing the wrong way are turned around |
+| `quotes(Quotes::Straight)` | Straight quotes `"` `'` everywhere |
+| `tight_quotes(true)` | Removes the spaces just inside quotes, `“ ไปกัน ”` becomes `“ไปกัน”`. Spaces outside stay |
+| `quote_scope(QuoteScope::Text)` | Pairs quotes across lines, for one piece of dialogue that spans several lines such as one subtitle event. The default, `Line`, starts again on every line |
+| `digits(Digits::Arabic)` | Thai digits become Arabic digits |
+| `digits(Digits::Thai)` | Arabic digits become Thai digits. Digits inside English words or codes (`COVID-19`, `x265`, `1080p`) are left alone |
+
+### How curly quotes are worked out
+
+Within each line the first quote opens and the next one closes, back and forth. That works for Thai dialogue written without spaces: `เขาว่า"ไป"แล้วเดิน` becomes `เขาว่า“ไป”แล้วเดิน`. Counting starts again on every line, so a line that forgets to close its quote does not spill into the next one. A `'` between two English letters, as in `don't`, is an apostrophe and does not count as a quote. Neither does a `'` right after an English letter when no single quote is open, as in `students' books` or `James' car`.
+
+A mark right after a number while no quote is open, as in `จอ 24"` or `5'10"`, is a foot or inch mark. It is not converted and does not count towards the pairing. A closing quote after a number, as in `"100"`, still closes.
+
+Limits:
+
+- By default each line is paired on its own. Dialogue that opens on one line and closes on the next needs `quote_scope(QuoteScope::Text)`
+- A `'` at the start of an English word, as in `'90s` or `'cause`, cannot be told apart from an opening single quote and is treated as one
+- The space remover keeps a space when removing it would leave a single quote between two English letters, because it would then read as an apostrophe
+
+### The novel preset, `Options::novel()`
+
+Invisible characters removed, spaces made plain and single, mai yamok (ๆ) spaced the Royal Institute way, `…` for an ellipsis, curly quotes, and no spaces just inside quotes. Digits are left alone. Change any part of it:
+
+```rust
+use thai_tidy::{Options, Quotes};
+let mine = Options::novel().quotes(Quotes::Straight);
+```
+
+## Text with tags (ASS and SRT subtitles, Markdown, HTML, Word)
+
+The crate knows nothing about tags of any kind. It sees only the text a person sees. The program that opens the file already knows its own tags: it hides them, cuts the text into pieces where the tags were, and passes those pieces to `normalize_pieces`. Exactly as many pieces come back, ready for the tags to go back between them. A word that a tag cuts in two is still seen as one word.
+
+```rust
+use thai_tidy::{normalize_pieces, Options};
+// ASS line  {\i1}เด็กๆ{\b1}เเม่{\b0}ข้ี  with the tags hidden by the caller
+let (pieces, fixes) = normalize_pieces(&["เด็กๆ", "เเม่", "ข\u{0E49}\u{0E35}"], Options::new());
+assert_eq!(pieces, ["เด็ก ๆ ", "แม่", "ข\u{0E35}\u{0E49}"]);
+// tags put back:  {\i1}เด็ก ๆ {\b1}แม่{\b0}ขี้
+```
+
+## Three warning levels
+
+Every repair in a report has a level, from `fix.kind.level()`.
+
+| Level | Meaning |
+| --- | --- |
+| `Level::Sure` | Repaired, and certain |
+| `Level::Check` | Repaired, but worth a look: two different tone marks where the crate kept the last one, or a syllable cut by a tag that had to move into one piece |
+| `Level::Unfixed` | Wrong, but could not be repaired safely, so the text is left as it is: a tone mark with no consonant in front of it, or a leading vowel typed twice (`โโ`) |
+
+## What is deliberately not fixed
+
+- A leading vowel (เ แ โ ใ ไ) typed after its consonant. Correct words such as "ชาวโลก" also have a consonant followed by โ, and telling them apart needs a dictionary. (A doubled leading vowel and a stray mark are reported as `Unfixed`, but not changed.)
+- Misspelled words such as "อนุญาติ". The letters are in order; the word is simply spelled wrong.
+
+## Other uses
+
+```rust
+use thai_tidy::{is_normalized, normalize_report, Options};
+
+// See what was repaired, for example in a subtitle checker
+let (fixed, fixes) = normalize_report("เเม่", Options::new());
+for fix in &fixes {
+    println!("at {} : {:?}", fix.char_index, fix.kind);
+}
+
+// Quick check: is the text already clean?
+assert!(is_normalized("แม่น้ำ"));
+```
+
+## Turning options on and off
+
+Options chain together:
+
+```rust
+use thai_tidy::{normalize_with, Ellipsis, Options, Quotes};
+
+// start from the default and switch things on one by one
+let mine = Options::new()
+    .quotes(Quotes::Curly)
+    .tight_quotes(true)
+    .ellipsis(Ellipsis::Char);
+let fixed = normalize_with("\" ไปกัน... \"", mine);
+```
+
+When nothing needs repairing, `normalize` and `normalize_with` hand the input back borrowed, without a copy, and the first quick scan reads the text in place without allocating. Three megabytes of clean Thai text take about 11 ms.
+
+Each repair (`Fix`) comes in text order. `char_index` counts characters, which suits showing people; `byte_index` counts bytes, which suits slicing in code. `char_len` and `byte_len` say how long the repaired stretch is, ready for highlighting in a subtitle editor. With `normalize_pieces`, `piece` names the piece and `piece_byte_index` is the position inside it.
+
+Try it from the command line:
+
+```text
+echo "เเม่นำ้" | cargo run --example fix
+echo '"ไปๆ มาๆ..."' | cargo run --example fix -- --novel
+```
+
+## Features
+
+- The crate is `no_std` and needs only `alloc`, so it runs where there is no standard library
+- Turn on `serde` to save and load `Options` and `Fix` as JSON or in a settings file. Missing fields take their default values
+
+```toml
+thai-tidy = { version = "0.1", features = ["serde"] }
+```
+
+## Tests
+
+The tests come in sets:
+
+- Every order in which the vowels and tone marks of a syllable can be typed, generated by the computer, several thousand in all. Each must come back in the standard order (`tests/exhaustive.rs`)
+- Correct Thai text must come back exactly as it went in (`tests/exhaustive.rs`)
+- Lines shaped like hurried subtitle typing and OCR output (`tests/samples.rs`)
+- Every problem found in the review of the pre-release 0.5.1, each proven to fail on the old code (`tests/eval.rs`)
+- Randomised tests that build thousands of strange strings from the characters most likely to break things, and check with every preset that
+  - repairing twice gives the same result as repairing once
+  - the text comes back unchanged exactly when no real repair is reported (`Unfixed` warnings aside), and every reported position points to the right place
+  - no `เเ`, invisible character, odd space or double space survives when its option is on
+  - text cut into random pieces comes back as just as many pieces, which joined together equal the text repaired in one go
+- Every code example in both guides runs as a test
+
+```text
+cargo test --all-features
+PROPTEST_CASES=50000 cargo test --release --all-features --test random
+cargo test --release --test speed -- --ignored --nocapture
+```
+
+Latest run (2026-12-08): 117 tests and 59 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each. Three megabytes of clean text take 11 ms; text that needs repairs, 35 ms.
+
+## How the code is laid out
+
+One file per subject:
+
+| File | What it holds |
+| --- | --- |
+| `src/lib.rs` | Crate documentation and the public functions `normalize` `normalize_with` `normalize_report` `is_normalized` |
+| `src/options.rs` | `Options` and its three presets |
+| `src/style.rs` | The writing-style choices: mai yamok (ๆ), ellipsis, quotes, quote scope, digits |
+| `src/report.rs` | The repair report `Fix` `FixKind` and the three warning levels `Level` |
+| `src/pieces.rs` | `normalize_pieces`, for text the caller has cut into pieces at its tags |
+| `src/syllable.rs` | One Thai syllable and the standard order of its marks |
+| `src/old_pdf.rs` | Codes left by old Thai PDF fonts, and which groups to convert |
+| `src/glyphs.rs` | What kind of character this is (space, quote, digit, emoji), and rules that look at its neighbours |
+| `src/engine/mod.rs` | Reads the text one character at a time and hands each to the file for its kind |
+| `src/engine/scan.rs` | A quick look at whether anything needs repairing, so clean text goes back without a copy |
+| `src/engine/spacing.rs` | Spaces, line breaks and the spacing around mai yamok (ๆ) |
+| `src/engine/quotes.rs` | Quotation marks: opening, closing, apostrophes, feet and inches |
+| `src/engine/symbols.rs` | Ellipsis and digits |
+| `src/engine/thai.rs` | Thai syllables, `เเ` for `แ`, stray marks, doubled leading vowels |
+
+## Related work
+
+- [kham-core](https://crates.io/crates/kham-core) segments Thai words and has a cleaner that collapses repeated tone marks and joins sara am (ำ). thai-tidy adds the `เเ` repair, mark reordering, writing style and a report of every repair
+- [@thai/text-cleaner](https://jsr.io/@thai/text-cleaner) a Thai text cleaner for JavaScript
+
+## Contact
+
+Questions, bug reports and ideas are welcome: open an issue on GitHub, or write to
+
+- siravitphoapha9928@gmail.com
+- siravitphoapha9928@hotmail.com
+
+## License
+
+MIT OR Apache-2.0

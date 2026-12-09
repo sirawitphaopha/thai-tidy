@@ -1,0 +1,279 @@
+use std::borrow::Cow;
+use thai_tidy::{
+    is_normalized_with, normalize, normalize_report, normalize_with, Digits, Ellipsis, FixKind,
+    Options, Quotes, Yamok,
+};
+
+fn with(o: Options, text: &str) -> String {
+    normalize_with(text, o).into_owned()
+}
+
+// ---- Defaults ----------------------------------------------------------------
+
+#[test]
+fn default_spaces_yamok_and_nothing_else() {
+    let text = "เด็กๆ  \"ไป\"... ๑๒๓\u{00A0}x";
+    assert_eq!(normalize(text), "เด็ก ๆ  \"ไป\"... ๑๒๓\u{00A0}x");
+}
+
+#[test]
+fn encoding_only_leaves_all_style_alone() {
+    let text = "เด็กๆ  \"ไป\"... ๑๒๓\u{00A0}x";
+    assert!(matches!(
+        normalize_with(text, Options::encoding_only()),
+        Cow::Borrowed(_)
+    ));
+}
+
+#[test]
+fn default_and_new_are_the_same() {
+    assert_eq!(Options::default(), Options::new());
+    assert_eq!(Options::new().yamok, Yamok::Spaced);
+}
+
+// ---- Mai yamok ---------------------------------------------------------------
+
+#[test]
+fn yamok_spaced_adds_spaces_both_sides() {
+    let o = Options::new().yamok(Yamok::Spaced);
+    assert_eq!(with(o, "เด็กๆชอบ"), "เด็ก ๆ ชอบ");
+    assert_eq!(with(o, "เด็กๆ ชอบ"), "เด็ก ๆ ชอบ");
+    assert_eq!(with(o, "เด็ก   ๆ ชอบ"), "เด็ก ๆ ชอบ");
+}
+
+#[test]
+fn yamok_spaced_already_correct_is_unchanged() {
+    let o = Options::new().yamok(Yamok::Spaced);
+    let text = "วันหนึ่ง ๆ เขาทำอะไรบ้าง";
+    assert!(is_normalized_with(text, o));
+}
+
+#[test]
+fn yamok_spaced_no_space_before_closing_punctuation_or_line_end() {
+    let o = Options::new().yamok(Yamok::Spaced);
+    assert_eq!(with(o, "ไปๆ"), "ไป ๆ");
+    assert_eq!(with(o, "“ไปๆ”"), "“ไป ๆ”");
+    assert_eq!(with(o, "ช้าๆ!"), "ช้า ๆ!");
+    assert_eq!(with(o, "ช้าๆ…"), "ช้า ๆ…");
+    assert_eq!(with(o, "เร็วๆ\nบรรทัดใหม่"), "เร็ว ๆ\nบรรทัดใหม่");
+}
+
+#[test]
+fn yamok_spaced_two_in_a_row() {
+    let o = Options::new().yamok(Yamok::Spaced);
+    assert_eq!(with(o, "ไปๆมาๆ"), "ไป ๆ มา ๆ");
+}
+
+#[test]
+fn yamok_keep_leaves_spacing_alone() {
+    let o = Options::new().yamok(Yamok::Keep);
+    assert_eq!(with(o, "เด็ก ๆ ชอบ"), "เด็ก ๆ ชอบ");
+    assert_eq!(with(o, "เด็กๆชอบ"), "เด็กๆชอบ");
+}
+
+#[test]
+fn yamok_at_line_start_is_left_alone() {
+    let o = Options::new().yamok(Yamok::Spaced);
+    assert_eq!(with(o, "ๆ"), "ๆ");
+}
+
+// ---- Ellipsis ----------------------------------------------------------------
+
+#[test]
+fn ellipsis_to_char() {
+    let o = Options::new().ellipsis(Ellipsis::Char);
+    assert_eq!(with(o, "เดี๋ยวก่อน..."), "เดี๋ยวก่อน…");
+    assert_eq!(with(o, "อืม....."), "อืม…");
+    assert_eq!(with(o, "จบ.."), "จบ.."); // two dots are not an ellipsis
+    assert_eq!(with(o, "ฉัน……"), "ฉัน……"); // typed on purpose: kept
+    assert_eq!(with(o, "v1.2.3"), "v1.2.3");
+}
+
+#[test]
+fn ellipsis_to_dots() {
+    let o = Options::new().ellipsis(Ellipsis::Dots);
+    assert_eq!(with(o, "เดี๋ยวก่อน…"), "เดี๋ยวก่อน...");
+    assert_eq!(with(o, "……"), "......");
+}
+
+// ---- Quotes ------------------------------------------------------------------
+
+#[test]
+fn straight_quotes_become_curly() {
+    let o = Options::new().quotes(Quotes::Curly);
+    assert_eq!(with(o, "\"ไปกัน\" เขาว่า"), "“ไปกัน” เขาว่า");
+}
+
+#[test]
+fn curly_works_for_thai_dialogue_without_spaces() {
+    let o = Options::new().quotes(Quotes::Curly);
+    assert_eq!(with(o, "เขาว่า\"ไป\"แล้วเดิน"), "เขาว่า“ไป”แล้วเดิน");
+}
+
+#[test]
+fn wrong_way_curly_quotes_are_turned_around() {
+    let o = Options::new().quotes(Quotes::Curly);
+    assert_eq!(with(o, "“ไปกัน“ เขาว่า"), "“ไปกัน” เขาว่า");
+    assert_eq!(with(o, "”ไปกัน” เขาว่า"), "“ไปกัน” เขาว่า");
+    assert_eq!(with(o, "“ไป\" กับ \"มา”"), "“ไป” กับ “มา”");
+}
+
+#[test]
+fn quote_pairs_restart_on_each_line() {
+    // An unclosed quote on one line must not flip every quote after it.
+    let o = Options::new().quotes(Quotes::Curly);
+    assert_eq!(with(o, "\"ไม่ปิด\n\"ใหม่\""), "“ไม่ปิด\n“ใหม่”");
+}
+
+#[test]
+fn single_quotes_and_apostrophes() {
+    let o = Options::new().quotes(Quotes::Curly);
+    assert_eq!(with(o, "'คิดในใจ' don't"), "‘คิดในใจ’ don’t");
+    assert_eq!(with(o, "คิด'ไป'ก่อน"), "คิด‘ไป’ก่อน");
+}
+
+#[test]
+fn curly_quotes_become_straight() {
+    let o = Options::new().quotes(Quotes::Straight);
+    assert_eq!(with(o, "“ไป” ‘มา’"), "\"ไป\" 'มา'");
+}
+
+#[test]
+fn correct_curly_dialogue_is_unchanged() {
+    let o = Options::new().quotes(Quotes::Curly);
+    let text = "“ไปไหนมา” แม่ถาม\n“ไปเรียนมาค่ะ” ลูกตอบ";
+    assert!(is_normalized_with(text, o));
+}
+
+// ---- Spaces just inside quotes ------------------------------------------------
+
+#[test]
+fn tight_quotes_removes_inner_spaces() {
+    let o = Options::encoding_only().tight_quotes(true);
+    assert_eq!(with(o, "“ ไปกัน ” เขาว่า"), "“ไปกัน” เขาว่า");
+    assert_eq!(with(o, "\"   ไปกัน\""), "\"ไปกัน\"");
+    assert_eq!(with(o, "‘ คิดในใจ ’"), "‘คิดในใจ’");
+}
+
+#[test]
+fn tight_quotes_keeps_spaces_outside() {
+    let o = Options::encoding_only().tight_quotes(true);
+    let text = "เขาว่า “ไปกัน” แล้วเดิน";
+    assert!(is_normalized_with(text, o));
+}
+
+#[test]
+fn tight_quotes_without_curly_keeps_the_quote_shape() {
+    let o = Options::encoding_only().tight_quotes(true);
+    assert_eq!(with(o, "\" ไป \""), "\"ไป\"");
+}
+
+#[test]
+fn tight_quotes_with_curly_fixes_shape_and_spaces() {
+    let o = Options::encoding_only()
+        .tight_quotes(true)
+        .quotes(Quotes::Curly);
+    // four marks: straight open, wrong-way close, wrong-way open, straight close
+    assert_eq!(with(o, "\" ไป“ ” มา \""), "“ไป” “มา”");
+}
+
+#[test]
+fn tight_quotes_report() {
+    let o = Options::encoding_only().tight_quotes(true);
+    let (_, fixes) = normalize_report("“ ไป ”", o);
+    let n = fixes
+        .iter()
+        .filter(|f| f.kind == FixKind::QuoteSpacing)
+        .count();
+    assert_eq!(n, 2);
+}
+
+#[test]
+fn tight_quotes_leaves_apostrophes_alone() {
+    let o = Options::encoding_only().tight_quotes(true);
+    assert_eq!(with(o, "don't stop"), "don't stop");
+}
+
+// ---- Digits ------------------------------------------------------------------
+
+#[test]
+fn digits_both_ways() {
+    let ar = Options::new().digits(Digits::Arabic);
+    let th = Options::new().digits(Digits::Thai);
+    assert_eq!(with(ar, "พ.ศ. ๒๕๖๙"), "พ.ศ. 2569");
+    assert_eq!(with(th, "ตอนที่ 12"), "ตอนที่ ๑๒");
+}
+
+// ---- Spaces ------------------------------------------------------------------
+
+#[test]
+fn odd_spaces_become_plain() {
+    let o = Options::new().unify_spaces(true);
+    assert_eq!(with(o, "แม่\u{00A0}น้ำ"), "แม่ น้ำ");
+    assert_eq!(with(o, "แม่\u{3000}น้ำ"), "แม่ น้ำ");
+}
+
+#[test]
+fn repeated_spaces_collapse_but_line_breaks_and_tabs_stay() {
+    let o = Options::new().collapse_spaces(true);
+    assert_eq!(with(o, "ไป    กัน"), "ไป กัน");
+    assert_eq!(with(o, "ไป\n\nกัน\tนะ"), "ไป\n\nกัน\tนะ");
+}
+
+#[test]
+fn odd_space_next_to_plain_space_collapses() {
+    let o = Options::new().unify_spaces(true).collapse_spaces(true);
+    assert_eq!(with(o, "ไป \u{00A0} กัน"), "ไป กัน");
+}
+
+// ---- The novel preset on a real-looking passage ------------------------------
+
+#[test]
+fn novel_preset_on_a_manuscript_passage() {
+    let wrong = concat!(
+        "\" เเม่คะ... \" เสียงเล็กๆ ดังมาจากหน้าประตู\n",
+        "หญิงสาวหันไปช้าๆ  ”ว่าไงจ๊ะ“\n",
+        "ร่างเล็กก้มหน้า\u{00A0}ก่อนกระซิบ \"หนูนำ้ตาไหล....\"",
+    );
+    let right = concat!(
+        "“แม่คะ…” เสียงเล็ก ๆ ดังมาจากหน้าประตู\n",
+        "หญิงสาวหันไปช้า ๆ “ว่าไงจ๊ะ”\n",
+        "ร่างเล็กก้มหน้า ก่อนกระซิบ “หนูน้ำตาไหล…”",
+    );
+    assert_eq!(with(Options::novel(), wrong), right);
+    // And running it again changes nothing.
+    assert!(is_normalized_with(right, Options::novel()));
+}
+
+#[test]
+fn novel_preset_report_lists_each_kind() {
+    let (_, fixes) = normalize_report("\"เเม่ๆ...\"", Options::novel());
+    let kinds: Vec<FixKind> = fixes.iter().map(|f| f.kind).collect();
+    for k in [
+        FixKind::Quote,
+        FixKind::DoubleSaraE,
+        FixKind::YamokSpacing,
+        FixKind::Ellipsis,
+    ] {
+        assert!(kinds.contains(&k), "missing {k:?} in {kinds:?}");
+    }
+}
+
+#[test]
+fn novel_preset_is_stable_on_many_inputs() {
+    let samples = [
+        "\"ไป\"\"มา\"",
+        "ๆๆๆ",
+        "a ๆ b",
+        "...\"...\"...",
+        "  ๆ  ",
+        "'a'b'c'",
+        "ไปๆ\u{200B}มาๆ",
+        "“”“”",
+    ];
+    for s in samples {
+        let once = normalize_with(s, Options::novel()).into_owned();
+        let twice = normalize_with(&once, Options::novel()).into_owned();
+        assert_eq!(once, twice, "not stable for {s:?}");
+    }
+}

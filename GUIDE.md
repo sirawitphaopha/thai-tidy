@@ -1,0 +1,622 @@
+# The thai-tidy guide
+
+**English** | [ไทย](GUIDE.th.md)
+
+Everything about `thai-tidy` 0.1.0: every function, every option, the repair report, and what each version brought.
+
+Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
+
+## Contents
+
+1. Installing
+2. Functions
+3. Options
+4. The repair report (Fix, FixKind and Level)
+5. Text with tags (normalize_pieces)
+6. Real-world recipes
+7. Optional features
+8. Limits
+9. Version history
+
+---
+
+## 1. Installing
+
+Add it to the `Cargo.toml` of your program:
+
+```toml
+[dependencies]
+thai-tidy = "0.1"
+```
+
+Before it is on crates.io, point to a local folder instead:
+
+```toml
+[dependencies]
+thai-tidy = { path = "../thai-tidy" }
+```
+
+---
+
+## 2. Functions
+
+There are six functions to call.
+
+| Function | What it does | Returns |
+| --- | --- | --- |
+| `normalize(text)` | Repairs with the default settings | The repaired text |
+| `normalize_with(text, options)` | Repairs with the settings you choose | The repaired text |
+| `normalize_report(text, options)` | Repairs and lists every repair, in text order | The repaired text and the list of repairs |
+| `normalize_pieces(pieces, options)` | Repairs text the caller has cut into pieces at its tags (section 5) | Just as many pieces, and the list of repairs |
+| `is_normalized(text)` | Is the text already clean? (default settings) | true or false |
+| `is_normalized_with(text, options)` | Is the text already clean? (your settings) | true or false |
+
+### normalize
+
+Repairs every encoding mistake and spaces mai yamok (ๆ) the Royal Institute way.
+
+```rust
+use thai_tidy::normalize;
+
+assert_eq!(normalize("เเม่"), "แม่");             // two sara e (เ) become sara ae (แ)
+assert_eq!(normalize("เด็กๆชอบ"), "เด็ก ๆ ชอบ");   // mai yamok (ๆ) gets its spaces
+assert_eq!(normalize("Hello น้ำ"), "Hello น้ำ");  // already correct: untouched
+```
+
+The result is a `Cow`. When there is nothing to repair you get the original text back, borrowed, with no copy at all.
+
+```rust
+use std::borrow::Cow;
+use thai_tidy::normalize;
+
+let text = "แม่น้ำ";
+assert!(matches!(normalize(text), Cow::Borrowed(_)));   // no copy
+
+let fixed = normalize("เเม่").into_owned();             // need a String? just convert
+assert_eq!(fixed, "แม่");
+```
+
+### normalize_with
+
+Repairs with the options you pass in. Section 3 lists them all.
+
+```rust
+use thai_tidy::{normalize_with, Options, Quotes};
+
+let mine = Options::new().quotes(Quotes::Curly);
+assert_eq!(normalize_with("\"ไปกัน\" เขาว่า", mine), "“ไปกัน” เขาว่า");
+
+assert_eq!(
+    normalize_with("\" ไปๆ มาๆ... \"  เขาว่า", Options::novel()),
+    "“ไป ๆ มา ๆ…” เขาว่า"
+);
+```
+
+### normalize_report
+
+Repairs the text and also hands back the list of repairs: what kind each one was, and where it sits.
+
+```rust
+use thai_tidy::{normalize_report, FixKind, Options};
+
+let (fixed, fixes) = normalize_report("AB เเม่", Options::new());
+assert_eq!(fixed, "AB แม่");
+assert_eq!(fixes.len(), 1);
+assert_eq!(fixes[0].kind, FixKind::DoubleSaraE);
+assert_eq!(fixes[0].char_index, 3);   // the 4th character (counting from 0)
+assert_eq!(fixes[0].byte_index, 3);   // byte 3
+```
+
+### is_normalized and is_normalized_with
+
+A quick check of whether the text is already clean, without copying it. Handy for showing a warning sign in a program.
+
+```rust
+use thai_tidy::{is_normalized, is_normalized_with, Options};
+
+assert!(is_normalized("แม่น้ำ"));
+assert!(!is_normalized("เเม่"));
+assert!(!is_normalized("เด็กๆ"));   // the default wants mai yamok (ๆ) spaced
+
+assert!(is_normalized_with("เด็กๆ", Options::encoding_only()));
+```
+
+---
+
+## 3. Options
+
+### Presets
+
+| Option | `encoding_only()` | `new()` (default) | `novel()` |
+| --- | --- | --- | --- |
+| Thai encoding repairs | always on | always on | always on |
+| `fix_pdf_codes` old PDF codes | on | on | on |
+| `remove_invisible` invisible characters | off | off | on |
+| `unify_spaces` odd spaces made plain | off | off | on |
+| `collapse_spaces` repeated spaces made one | off | off | on |
+| `yamok` mai yamok (ๆ) | `Keep` | `Spaced` | `Spaced` |
+| `ellipsis` ellipsis | `Keep` | `Keep` | `Char` … |
+| `quotes` quotation marks | `Keep` | `Keep` | `Curly` |
+| `tight_quotes` spaces inside quotes removed | off | off | on |
+| `quote_scope` how far quotes pair | `Line` | `Line` | `Line` |
+| `digits` digits | `Keep` | `Keep` | `Keep` |
+
+`Options::default()` is the same as `Options::new()`.
+
+### Switching options one by one
+
+Start from any preset and chain the options you want:
+
+```rust
+use thai_tidy::{normalize_with, Digits, Ellipsis, Options, Quotes, Yamok};
+
+let mine = Options::novel()
+    .yamok(Yamok::Keep)          // leave mai yamok (ๆ) alone
+    .digits(Digits::Thai)        // Arabic digits become Thai
+    .ellipsis(Ellipsis::Dots);   // … becomes ...
+
+assert_eq!(normalize_with("ตอนที่ 12 เด็กๆ…", mine), "ตอนที่ ๑๒ เด็กๆ...");
+```
+
+### Every option
+
+**`fix_pdf_codes(bool)`** turns the codes left by old Thai PDF fonts (U+F700 to U+F71A) back into Thai letters. Codes next to each other form one group, and a group is converted only when it touches real Thai text, or when it holds a tail-less ฐ or ญ together with another code, because icon fonts use the same range.
+
+```rust
+use thai_tidy::normalize;
+
+// "ป่าไม้ที่สูง" copied out of a PDF with an old font
+let copied = "ป\u{F705}าไม\u{F70B}ที\u{F713}สูง";
+assert_eq!(normalize(copied), "ป่าไม้ที่สูง");
+
+// the same codes in English text (likely icons) are left alone, even in pairs
+assert_eq!(normalize("icon \u{F70A} here"), "icon \u{F70A} here");
+assert_eq!(normalize("icon \u{F70A}\u{F70B} here"), "icon \u{F70A}\u{F70B} here");
+
+// ฐุ written entirely in old codes converts, because the group holds a consonant
+assert_eq!(normalize("\u{F700}\u{F718}"), "ฐุ");
+```
+
+**`remove_invisible(bool)`** removes characters you cannot see: zero width space, zero width joiner, zero width non-joiner, word joiner, byte order mark and soft hyphen. A zero width joiner between two emoji stays, because it is part of the emoji, as in the family 👨‍👩‍👧.
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+let o = Options::new().remove_invisible(true);
+assert_eq!(normalize_with("แม่\u{200B}น้ำ\u{00AD}ใจ", o), "แม่น้ำใจ");
+
+let family = "ครอบครัว 👨\u{200D}👩\u{200D}👧";
+assert_eq!(normalize_with(family, o), family);   // the emoji stays whole
+```
+
+**`unify_spaces(bool)`** turns characters that only look like a space (a no-break space or an ideographic space, for instance) into a plain space.
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+let o = Options::new().unify_spaces(true);
+assert_eq!(normalize_with("แม่\u{00A0}น้ำ", o), "แม่ น้ำ");
+```
+
+**`collapse_spaces(bool)`** turns two or more spaces in a row into one. Line breaks and tabs are left alone.
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+let o = Options::new().collapse_spaces(true);
+assert_eq!(normalize_with("ไป    กัน\n\nนะ", o), "ไป กัน\n\nนะ");
+```
+
+**`yamok(Yamok)`** the spacing around mai yamok (ๆ).
+
+- `Yamok::Spaced` the Royal Institute way, a space before and after. No space is added after ๆ when closing punctuation follows, nor before it when it comes right after an opening bracket or quote (curly or straight). A no-break space already in front of ๆ counts as its space and is kept
+- `Yamok::Keep` leaves it alone
+
+Spaced is the only style there is; there is no joined style.
+
+```rust
+use thai_tidy::{normalize_with, Options, Yamok};
+
+let spaced = Options::encoding_only().yamok(Yamok::Spaced);
+assert_eq!(normalize_with("เด็กๆชอบ", spaced), "เด็ก ๆ ชอบ");
+assert_eq!(normalize_with("ช้าๆ!", spaced), "ช้า ๆ!");     // no space before !
+assert_eq!(normalize_with("(ๆ)", spaced), "(ๆ)");         // none after an opening bracket
+assert_eq!(normalize_with("\"ๆ\"", spaced), "\"ๆ\"");     // none after a straight opening quote
+assert_eq!(normalize_with("เด็ก\u{00A0}ๆ ชอบ", spaced), "เด็ก\u{00A0}ๆ ชอบ"); // a no-break space counts
+```
+
+Mai yamok (ๆ) gets a space before an opening quote but not before a closing one. Quotes are always paired for this, whether or not a quote option is on.
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+let o = Options::novel();
+assert_eq!(normalize_with("ไปๆ\"เขาว่า\"", o), "ไป ๆ “เขาว่า”");
+assert_eq!(normalize_with("\"ไปๆ\" เขาว่า", o), "“ไป ๆ” เขาว่า");
+```
+
+**`ellipsis(Ellipsis)`** how to write an ellipsis.
+
+- `Ellipsis::Char` three or more full stops become a single …, while a deliberate …… stays
+- `Ellipsis::Dots` … becomes three full stops
+- `Ellipsis::Keep` leaves it alone
+
+```rust
+use thai_tidy::{normalize_with, Ellipsis, Options};
+
+let to_char = Options::new().ellipsis(Ellipsis::Char);
+assert_eq!(normalize_with("เดี๋ยวก่อน.....", to_char), "เดี๋ยวก่อน…");
+assert_eq!(normalize_with("จบ..", to_char), "จบ..");         // two dots are not an ellipsis
+
+let to_dots = Options::new().ellipsis(Ellipsis::Dots);
+assert_eq!(normalize_with("เดี๋ยวก่อน…", to_dots), "เดี๋ยวก่อน...");
+```
+
+**`quotes(Quotes)`** how to write quotation marks.
+
+- `Quotes::Curly` curly quotes. Within each line the first mark opens and the next one closes, back and forth, and marks facing the wrong way are turned around
+- `Quotes::Straight` straight quotes everywhere
+- `Quotes::Keep` leaves them alone
+
+```rust
+use thai_tidy::{normalize_with, Options, Quotes};
+
+let curly = Options::new().quotes(Quotes::Curly);
+assert_eq!(normalize_with("เขาว่า\"ไป\"แล้วเดิน", curly), "เขาว่า“ไป”แล้วเดิน");
+assert_eq!(normalize_with("“ไปกัน“ เขาว่า", curly), "“ไปกัน” เขาว่า");   // turned around
+assert_eq!(normalize_with("students' books", curly), "students’ books"); // an apostrophe
+
+let straight = Options::new().quotes(Quotes::Straight);
+assert_eq!(normalize_with("“ไป” ‘มา’", straight), "\"ไป\" 'มา'");
+```
+
+A mark right after a number, while no quote is open, is a foot or inch mark rather than a quotation mark. It is not converted and does not count towards the pairing. A closing quote after a number still closes.
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+let o = Options::novel();
+assert_eq!(normalize_with("จอ 24\" ราคา \"ถูก\"", o), "จอ 24\" ราคา “ถูก”");
+assert_eq!(normalize_with("สูง 5'10\"", o), "สูง 5'10\"");
+assert_eq!(normalize_with("ราคา \"100\" บาท", o), "ราคา “100” บาท");
+```
+
+**`quote_scope(QuoteScope)`** how far a pair of quotes may reach.
+
+- `QuoteScope::Line` start again on every line (the default), so a line that forgets to close its quote does not spill into the next
+- `QuoteScope::Text` count across the whole text passed in. Use it for one piece of dialogue that may run over several lines, such as one subtitle event
+
+```rust
+use thai_tidy::{normalize_with, Options, QuoteScope};
+
+let event = "\"ไปกัน\nเร็วเข้า\"";
+assert_eq!(normalize_with(event, Options::novel()), "“ไปกัน\nเร็วเข้า“");     // starts again on line two
+let o = Options::novel().quote_scope(QuoteScope::Text);
+assert_eq!(normalize_with(event, o), "“ไปกัน\nเร็วเข้า”");
+```
+
+**`tight_quotes(bool)`** removes the spaces just inside quotes. Spaces outside stay.
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+let o = Options::encoding_only().tight_quotes(true);
+assert_eq!(normalize_with("“ ไปกัน ” เขาว่า", o), "“ไปกัน” เขาว่า");
+```
+
+**`digits(Digits)`** which digits to use.
+
+- `Digits::Arabic` Thai digits become Arabic
+- `Digits::Thai` Arabic digits become Thai
+- `Digits::Keep` leaves them alone
+
+Digits that belong to an English word or a code, such as `x265`, `1080p`, `COVID-19` or `H.264`, are never converted.
+
+```rust
+use thai_tidy::{normalize_with, Digits, Options};
+
+assert_eq!(normalize_with("พ.ศ. ๒๕๖๙", Options::new().digits(Digits::Arabic)), "พ.ศ. 2569");
+assert_eq!(normalize_with("ตอนที่ 12", Options::new().digits(Digits::Thai)), "ตอนที่ ๑๒");
+assert_eq!(normalize_with("COVID-19 ตอน 3", Options::new().digits(Digits::Thai)), "COVID-19 ตอน ๓");
+```
+
+---
+
+## 4. The repair report (Fix, FixKind and Level)
+
+`normalize_report` returns a list of `Fix`, in the order the repairs appear in the text. Each one has seven fields.
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | What kind of repair (see the table below) |
+| `char_index` | Where it is in the original text, counted in characters. Good for showing people |
+| `byte_index` | Where it is in the original text, counted in bytes. Good for slicing in code |
+| `char_len` | How many characters the repaired stretch covers: the whole syllable for a mark repair, both `เ` of `เเ`, the whole run of dots for an ellipsis, mai yamok (ๆ) itself for its spacing |
+| `byte_len` | The same length in bytes, so `text[byte_index..byte_index + byte_len]` is the part to highlight |
+| `piece` | With `normalize_pieces`, which piece the repair is in (from 0). Always 0 otherwise |
+| `piece_byte_index` | The position in bytes inside that piece. Otherwise the same as `byte_index` |
+
+### Three warning levels (Level)
+
+Every kind of repair has a level that says whether a person should look at it. Ask with `kind.level()`.
+
+| Level | Meaning | Is the text changed? |
+| --- | --- | --- |
+| `Sure` | Repaired, and certain. Nothing to check | Yes |
+| `Check` | Repaired, but worth a look: the crate guessed which mark was meant, or a tag between pieces moved | Yes |
+| `Unfixed` | Wrong, but could not be repaired safely, so it was left and reported | No |
+
+### Kinds of repair (FixKind)
+
+| FixKind | Level | Meaning | Example |
+| --- | --- | --- | --- |
+| `DoubleSaraE` | Sure | Two sara e (เ) become sara ae (แ) | `เเม่` to `แม่` |
+| `Reordered` | Sure | Vowels and tone marks put back in order | `น` `ำ` `้` to `น้ำ` |
+| `DuplicateMark` | Sure | The same mark typed twice, removed | `ก่่` to `ก่` |
+| `ConflictingMarks` | Check | Different marks competing for one place; the last one is kept (a guess) | `ก่้` to `ก้` |
+| `SaraAmComposed` | Sure | Nikhahit (ํ) and sara aa (า) joined into sara am (ำ) | `น` `้` `ํ` `า` to `น้ำ` |
+| `PdfCode` | Sure | An old PDF code converted | `ก` `U+F70A` to `ก่` |
+| `InvisibleRemoved` | Sure | An invisible character removed | a zero width space disappears |
+| `Space` | Sure | An odd space made plain, or repeated spaces collapsed | a no-break space becomes a space |
+| `YamokSpacing` | Sure | Spacing around mai yamok (ๆ) changed | `เด็กๆชอบ` to `เด็ก ๆ ชอบ` |
+| `Ellipsis` | Sure | An ellipsis rewritten | `...` to `…` |
+| `Quote` | Sure | A quotation mark changed | `"` to `“` |
+| `QuoteSpacing` | Sure | A space inside quotes removed | `“ ไป ”` to `“ไป”` |
+| `Digit` | Sure | A digit converted | `๑` to `1` |
+| `TagMoved` | Check | A syllable cut by a tag had to be repaired, so it moved whole into its consonant's piece (section 5) | |
+| `OrphanMark` | Unfixed | A vowel or tone mark with no consonant in front | a tone mark at the start of a line, after a space, after a leading vowel |
+| `RepeatedLeadingVowel` | Unfixed | A leading vowel typed twice | `โโ` `ใใ` `ไไ` `แแ` |
+
+```rust
+use thai_tidy::{normalize_report, FixKind, Level, Options};
+
+let (fixed, fixes) = normalize_report("ก\u{0E48}\u{0E49} \u{0E49}ว", Options::encoding_only());
+assert_eq!(fixed, "ก\u{0E49} \u{0E49}ว");   // kept mai tho (้) as a guess; the stray one after a space stays
+assert_eq!(fixes[0].kind, FixKind::ConflictingMarks);
+assert_eq!(fixes[0].kind.level(), Level::Check);
+assert_eq!(fixes[1].kind, FixKind::OrphanMark);
+assert_eq!(fixes[1].kind.level(), Level::Unfixed);
+```
+
+```rust
+use thai_tidy::{normalize_report, FixKind, Options};
+
+let (fixed, fixes) = normalize_report("\" เเม่ๆ... “", Options::novel());
+assert_eq!(fixed, "“แม่ ๆ…”");
+
+let kinds: Vec<FixKind> = fixes.iter().map(|f| f.kind).collect();
+assert!(kinds.contains(&FixKind::Quote));
+assert!(kinds.contains(&FixKind::QuoteSpacing));
+assert!(kinds.contains(&FixKind::DoubleSaraE));
+assert!(kinds.contains(&FixKind::YamokSpacing));
+assert!(kinds.contains(&FixKind::Ellipsis));
+```
+
+Positions always point into the original text, even when invisible characters before them were removed.
+
+```rust
+use thai_tidy::{normalize_report, FixKind, Options};
+
+let text = "a\u{200B}เเ";
+let (_, fixes) = normalize_report(text, Options::encoding_only().remove_invisible(true));
+let f = fixes.iter().find(|f| f.kind == FixKind::DoubleSaraE).unwrap();
+assert_eq!(f.char_index, 2);
+assert!(text[f.byte_index..].starts_with("เเ"));
+```
+
+---
+
+## 5. Text with tags (normalize_pieces)
+
+The crate knows nothing about tags of any kind; it sees only the text a person sees. The program that opens the file (a subtitle editor, a Markdown, HTML or Word reader) already knows its own tags. It hides them, cuts the text into pieces where the tags were, passes the pieces in, and puts the tags back between the pieces it gets back.
+
+- Exactly as many pieces always come back. A piece may come back empty
+- The pieces are repaired as one sentence, so a word cut by a tag is still seen as one word
+- Text that needs no repair stays in its own piece
+- A syllable cut by a tag that has to be repaired moves whole into the piece of its consonant, with a `TagMoved` repair at level `Check` asking for the tag to be looked at
+- Joined back together, the pieces always equal the text repaired in one go (the randomised tests make sure of it)
+
+```rust
+use thai_tidy::{normalize_pieces, FixKind, Options};
+
+// ASS line  {\i1}เด็กๆ{\b1}เเม่{\b0}ข้ี   ({\i1} starts italics, {\b1} starts bold, {\b0} ends bold)
+// the caller hides the tags, leaving three pieces
+let (pieces, _) = normalize_pieces(&["เด็กๆ", "เเม่", "ข\u{0E49}\u{0E35}"], Options::new());
+assert_eq!(pieces, ["เด็ก ๆ ", "แม่", "ข\u{0E35}\u{0E49}"]);
+// tags put back:  {\i1}เด็ก ๆ {\b1}แม่{\b0}ขี้
+
+// ข {\b1} mai tho (้) {\b0} sara i (ี) : a tag cuts a syllable typed out of order
+let (pieces, fixes) = normalize_pieces(&["ข", "\u{0E49}", "\u{0E35}"], Options::new());
+assert_eq!(pieces, ["ข\u{0E35}\u{0E49}", "", ""]);
+assert!(fixes.iter().any(|f| f.kind == FixKind::TagMoved));
+```
+
+---
+
+## 6. Real-world recipes
+
+### Checking subtitles line by line
+
+```rust
+use thai_tidy::{normalize_report, Options};
+
+let subtitle = "ฉันจะไปเเล้วนะ\nเดี๋ยวก่อน...\nไปๆ มาๆ";
+let opts = Options::novel();
+
+let mut notes = Vec::new();
+for (line_no, line) in subtitle.lines().enumerate() {
+    let (fixed, fixes) = normalize_report(line, opts);
+    if !fixes.is_empty() {
+        notes.push(format!("line {}: {} repairs: {}", line_no + 1, fixes.len(), fixed));
+    }
+}
+assert_eq!(notes.len(), 3);
+assert_eq!(notes[0], "line 1: 1 repairs: ฉันจะไปแล้วนะ");
+```
+
+### One house style for the whole program
+
+```rust
+use thai_tidy::{normalize_with, Options, Quotes};
+
+const MY_STYLE: Options = Options::novel().quotes(Quotes::Straight);
+
+assert_eq!(normalize_with("“เด็กๆ วิ่ง...”", MY_STYLE), "\"เด็ก ๆ วิ่ง…\"");
+```
+
+### Only rewrite the file when something changed
+
+```rust
+use std::borrow::Cow;
+use thai_tidy::{normalize_with, Options};
+
+let text = "แม่น้ำ";
+match normalize_with(text, Options::novel()) {
+    Cow::Borrowed(_) => { /* already clean: no need to write the file */ }
+    Cow::Owned(fixed) => { let _ = fixed; /* write the file */ }
+}
+```
+
+---
+
+## 7. Optional features
+
+### serde
+
+Turn on the `serde` feature to save and load `Options` and `Fix` as JSON or in a settings file.
+
+```toml
+thai-tidy = { version = "0.1", features = ["serde"] }
+```
+
+You may give only some fields; the rest take the values of `Options::new()`.
+
+```text
+{"yamok": "Keep", "quotes": "Curly", "quote_scope": "Text"}
+```
+
+### no_std
+
+The crate is `no_std`. It needs only `alloc` and depends on no other crate (except serde, when you turn it on).
+
+---
+
+## 8. Limits
+
+- The crate knows no tags of any file type. The caller hides its tags and passes only text (section 5)
+- A leading vowel (เ แ โ ใ ไ) typed after its consonant is not repaired, because telling it apart from correct words such as "ชาวโลก" needs a dictionary
+- A doubled leading vowel (`โโ` `ใใ` `ไไ` `แแ`) and a mark with no consonant in front are not repaired, only reported as `Unfixed`
+- Misspelled words such as "อนุญาติ" are not repaired
+- By default quotes pair within each line. Dialogue that opens on one line and closes on another needs `QuoteScope::Text`
+- A `'` at the start of an English word, as in `'90s` or `'cause`, is counted as an opening single quote
+- The space remover keeps a space inside quotes when removing it would leave a single quote between two English letters
+- The Macintosh set of PDF codes (U+F884 to U+F89E) is not supported yet
+- A PDF code that is a lone tone mark with no Thai text beside it is not converted, because it cannot be told apart from an icon
+
+```rust
+use thai_tidy::{normalize_with, Options};
+
+// the 'cause and '90s limit: counted as an opening quote, and the result stays stable
+let o = Options::novel();
+let once = normalize_with("the '90s songs", o).into_owned();
+assert_eq!(once, "the ‘90s songs");
+assert_eq!(normalize_with(&once, o), once);
+```
+
+---
+
+## 9. Version history
+
+### 0.1.0 (2026-12-09) the first release as thai-tidy
+
+Grew out of the pre-release 0.5.1, which was still called thai-text-fix and never went to crates.io, with everything its review turned up put right.
+
+Changes that need your code to change
+
+- The crate is renamed from `thai-text-fix` to `thai-tidy` (use `thai_tidy::` in code)
+- `Yamok::Attached` is gone; spaced is the only mai yamok (ๆ) style
+- `Fix` has new fields `piece` and `piece_byte_index`
+- Mai yamok (ๆ) always pairs quotes, whether or not a quote option is on, so it now gets a space before a straight opening quote too
+
+New
+
+- `normalize_pieces` repairs text the caller has cut into pieces at its tags, and gives back as many pieces
+- `Level`, three warning levels, with `FixKind::level`
+- `FixKind::ConflictingMarks`, `TagMoved`, `OrphanMark` and `RepeatedLeadingVowel`
+- `quote_scope` with `QuoteScope::Text`, to pair quotes across lines
+- `Fix::char_len` and `Fix::byte_len`, how long each repaired stretch is
+- Guard rails in Cargo.toml forbidding unsafe, unwrap and expect, with clippy.toml
+
+Fixed
+
+- A foot or inch mark after a number (`24"`, `5'10"`) no longer turns every quote on the line around and eats the spaces between words
+- The zero width joiner inside an emoji is no longer removed, so the family emoji no longer falls apart
+- Digits inside English words (`COVID-19`, `x265`) are no longer turned into Thai digits
+- A no-break space before mai yamok (ๆ) no longer ends up as two spaces
+- Mai yamok (ๆ) right after a straight opening quote no longer gets an extra space
+- A guess between different marks is reported apart from removing a duplicate
+- Repairs are listed in text order
+- The documentation of `remove_invisible` lists every character it removes
+
+New tests: every way of typing a syllable's marks out of order, generated by the computer; correct Thai text that must not change; random cuts into pieces; subtitle-like and OCR-like samples; and every case from the review.
+
+### Before release, as thai-text-fix
+
+Versions 0.1.0 to 0.5.1 below were trial versions during development and never went to crates.io.
+
+#### 0.5.1 (2026-12-08)
+
+Changes from the review of 0.5.0
+
+- Icon codes from the same range, coming in pairs in English text, are no longer turned into tone marks (decided per group of codes instead of per code)
+- No memory is set aside for positions when no report is asked for
+- The code documentation of `remove_invisible` mentions the soft hyphen
+- The random test's case file is no longer packed into the crates.io package
+
+#### 0.5.0 (2026-12-08)
+
+Good ideas brought in from a trial rewrite
+
+- The soft hyphen (U+00AD) counts as invisible
+- Mai yamok (ๆ) gets a space before an opening quote, `ไป ๆ “เขาว่า”` (when a quote option is on)
+- Mai yamok (ๆ) right after an opening bracket or quote gets no space before it, `(ๆ)`
+- The first scan only sends text on for repair when it finds three full stops in a row
+- Marks are reordered without allocating memory per consonant
+- This guide, with every example run as a test
+
+#### 0.4.0 (2026-12-08)
+
+Changes from the review of 0.3.0, and new abilities
+
+- Fixed: an invisible character between `เ` and `เ`, or inside `..` and `.`, needed two runs to settle (invisible characters are now removed before checking)
+- Fixed: `students' books` lost its space (an apostrophe rule after a letter)
+- Fixed: nikhahit (ํ) on top of sara am (ำ)
+- New `fix_pdf_codes`, converting 27 codes from old Thai PDF fonts, checked against HarfBuzz and libthai
+- New `byte_index` in the report
+- New `no_std` support and the `serde` feature
+- The first scan no longer copies the text, about 1.7 times faster on clean text
+- New randomised tests, which found and fixed six more cases of rules fighting each other
+
+#### 0.3.0 (2026-12-08)
+
+- New `tight_quotes`, removing spaces inside quotes
+- Royal Institute spacing of mai yamok (ๆ) on by default
+- New `Options::encoding_only()` for no style changes at all
+
+#### 0.2.0 (2026-12-08)
+
+- New writing-style options: mai yamok (ๆ), ellipsis, curly quotes, Thai and Arabic digits, odd spaces, repeated spaces
+- New `Options::novel()`, the preset for novels
+- The example program takes `--novel`
+
+#### 0.1.0 (2026-12-08)
+
+The first version, repairing Thai encoding
+
+- `เเ` to `แ`
+- Upper vowels, lower vowels and tone marks put in order
+- Sara am (ำ) typed before the tone mark
+- Nikhahit (ํ) and sara aa (า) joined into sara am (ำ)
+- Marks typed twice removed
+- An option to remove invisible characters
+- `normalize_report`, listing every repair with its position

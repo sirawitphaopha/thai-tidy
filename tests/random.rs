@@ -1,0 +1,138 @@
+//! Randomized tests: the computer builds thousands of strange strings from
+//! the characters this crate cares about and checks rules that must always
+//! hold, whatever the input.
+
+use proptest::prelude::*;
+use std::borrow::Cow;
+use thai_tidy::{
+    normalize_pieces, normalize_report, normalize_with, Digits, Ellipsis, Level, Options, QuoteScope,
+    Quotes, Yamok,
+};
+
+/// Characters that tend to break things, mixed with ordinary ones.
+const POOL: &[char] = &[
+    'ก', 'ข', 'น', 'ป', 'ม', 'ว', 'อ', 'ญ', 'ฐ', 'ฤ', // consonants
+    'เ', 'แ', 'โ', 'า', 'ำ', 'ะ', 'ๅ', // vowels that are letters
+    '\u{0E31}', '\u{0E34}', '\u{0E35}', '\u{0E37}', '\u{0E38}', '\u{0E39}', '\u{0E3A}', '\u{0E47}',
+    '\u{0E48}', '\u{0E49}', '\u{0E4A}', '\u{0E4B}', '\u{0E4C}', '\u{0E4D}', 'ๆ', 'ฯ', '๑',
+    '๒', // Thai signs and digits
+    ' ', ' ', ' ', '\n', '\t', // spaces count double so runs appear
+    '\u{00A0}', '\u{3000}', '\u{200B}', '\u{FEFF}', // odd and invisible
+    '.', '…', ',', '!', '(', ')', '[',        // punctuation and brackets
+    '\u{00AD}', // soft hyphen
+    '"', '\'', '\u{201C}', '\u{201D}', '\u{2018}', '\u{2019}', // quotes
+    'a', 'b', 's', 'Z', '1', '9', // Latin and digits
+    '\u{F70A}', '\u{F705}', '\u{F701}', '\u{F718}', '\u{F70F}', // old PDF codes
+    '\u{1F468}', '\u{1F469}', '\u{200D}', '\u{FE0F}', // emoji and the joiner
+    'โ', 'ไ', // more leading vowels
+];
+
+fn text() -> impl Strategy<Value = String> {
+    proptest::collection::vec(proptest::sample::select(POOL), 0..40)
+        .prop_map(|v| v.into_iter().collect())
+}
+
+fn presets() -> Vec<Options> {
+    vec![
+        Options::encoding_only(),
+        Options::new(),
+        Options::novel(),
+        Options::novel()
+            .yamok(Yamok::Keep)
+            .ellipsis(Ellipsis::Dots)
+            .quotes(Quotes::Straight)
+            .digits(Digits::Thai),
+        Options::novel()
+            .digits(Digits::Arabic)
+            .collapse_spaces(false)
+            .remove_invisible(false),
+        Options::encoding_only().tight_quotes(true),
+        Options::new().fix_pdf_codes(false),
+        Options::novel().quote_scope(QuoteScope::Text),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: std::env::var("PROPTEST_CASES").ok().and_then(|v| v.parse().ok()).unwrap_or(3000), .. ProptestConfig::default() })]
+
+    /// Fixing twice gives the same text as fixing once.
+    #[test]
+    fn fixing_twice_changes_nothing_more(s in text()) {
+        for o in presets() {
+            let once = normalize_with(&s, o).into_owned();
+            let twice = normalize_with(&once, o).into_owned();
+            prop_assert_eq!(&once, &twice, "options {:?}", o);
+        }
+    }
+
+    /// The text comes back untouched exactly when no repair is reported.
+    #[test]
+    fn report_matches_what_changed(s in text()) {
+        for o in presets() {
+            let borrowed = matches!(normalize_with(&s, o), Cow::Borrowed(_));
+            let (fixed, fixes) = normalize_report(&s, o);
+            let changes = fixes.iter().filter(|f| f.kind.level() != Level::Unfixed).count();
+            prop_assert_eq!(changes == 0, fixed == s, "options {:?} fixes {:?}", o, fixes);
+            prop_assert_eq!(borrowed, fixed == s, "options {:?}", o);
+            for f in &fixes {
+                prop_assert!(s.is_char_boundary(f.byte_index));
+                prop_assert_eq!(s[..f.byte_index].chars().count(), f.char_index);
+                // The span is a real stretch of the input.
+                let end = f.byte_index + f.byte_len;
+                prop_assert!(f.char_len >= 1 && end <= s.len() && s.is_char_boundary(end));
+                prop_assert_eq!(s[f.byte_index..end].chars().count(), f.char_len);
+            }
+        }
+    }
+
+    /// Things that must never be left behind.
+    #[test]
+    fn known_mistakes_never_survive(s in text()) {
+        for o in presets() {
+            let out = normalize_with(&s, o).into_owned();
+            prop_assert!(!out.contains("เเ"), "{:?}", out);
+            if o.remove_invisible {
+                prop_assert!(!out.contains('\u{200B}') && !out.contains('\u{FEFF}'), "{:?}", out);
+            }
+            if o.unify_spaces {
+                prop_assert!(!out.contains('\u{00A0}') && !out.contains('\u{3000}'), "{:?}", out);
+            }
+            if o.collapse_spaces {
+                prop_assert!(!out.contains("  "), "{:?}", out);
+            }
+        }
+    }
+
+    /// Text cut into pieces comes back as just as many pieces, and the pieces
+    /// joined together are exactly the text fixed in one go.
+    #[test]
+    fn pieces_join_back_to_the_whole_fix(s in text(), cuts in proptest::collection::vec(0usize..40, 0..5)) {
+        let chars: Vec<char> = s.chars().collect();
+        let mut points: Vec<usize> = cuts.into_iter().map(|c| c.min(chars.len())).collect();
+        points.sort_unstable();
+        let mut pieces: Vec<String> = Vec::new();
+        let mut last = 0;
+        for p in points.into_iter().chain(std::iter::once(chars.len())) {
+            pieces.push(chars[last..p].iter().collect());
+            last = p;
+        }
+        for o in presets() {
+            let (out, fixes) = normalize_pieces(&pieces, o);
+            prop_assert_eq!(out.len(), pieces.len());
+            let joined: String = out.concat();
+            let whole = normalize_with(&s, o).into_owned();
+            prop_assert_eq!(&joined, &whole, "options {:?} pieces {:?}", o, pieces);
+            for f in &fixes {
+                prop_assert!(f.piece < pieces.len());
+                prop_assert!(pieces[f.piece].is_char_boundary(f.piece_byte_index));
+            }
+        }
+    }
+
+    /// Text with no Thai at all is never touched by the encoding fixes.
+    #[test]
+    fn latin_only_text_is_untouched(s in "[a-zA-Z0-9 .,!?\\n]{0,60}") {
+        let out = normalize_with(&s, Options::new());
+        prop_assert!(matches!(out, Cow::Borrowed(_)));
+    }
+}

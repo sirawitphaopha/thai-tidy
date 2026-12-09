@@ -1,0 +1,160 @@
+//! The settings: which style choices are on, with three ready-made sets.
+
+use crate::style::{Digits, Ellipsis, QuoteScope, Quotes, Yamok};
+
+/// Settings for [`normalize_with`](crate::normalize_with) and [`normalize_report`](crate::normalize_report).
+///
+/// The encoding fixes are always on. [`Options::new`] also spaces mai yamok
+/// the Royal Institute way; every other style choice starts off. Turn them
+/// on with the builder methods, start from [`Options::novel`], or use
+/// [`Options::encoding_only`] for no style changes at all.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(default))]
+#[non_exhaustive]
+pub struct Options {
+    /// Turn old PDF font codes (U+F700 to U+F71A) back into Thai letters and
+    /// marks. Codes next to each other form a group, converted only when it
+    /// touches Thai text or holds a tail-less consonant (ฐ ญ) plus another
+    /// code, because icon fonts use the same range. On in every preset.
+    pub fix_pdf_codes: bool,
+    /// Remove zero width spaces, zero width non-joiners, zero width joiners,
+    /// word joiners, byte order marks and soft hyphens. A zero width joiner
+    /// between two emoji is kept, because it is part of the emoji (👨‍👩‍👧).
+    /// Off by default because some programs insert zero width spaces on
+    /// purpose to mark word breaks for line wrapping.
+    pub remove_invisible: bool,
+    /// Turn no-break spaces and other look-alike spaces into a plain space.
+    pub unify_spaces: bool,
+    /// Turn two or more plain spaces in a row into one. Line breaks and tabs
+    /// are not touched.
+    pub collapse_spaces: bool,
+    /// Spacing around mai yamok (ๆ).
+    pub yamok: Yamok,
+    /// How to write an ellipsis.
+    pub ellipsis: Ellipsis,
+    /// How to write quotation marks.
+    pub quotes: Quotes,
+    /// Remove spaces just after an opening quote and just before a closing
+    /// quote: `“ ไปกัน ”` becomes `“ไปกัน”`. Quotes are paired the same way
+    /// as [`Quotes::Curly`].
+    pub tight_quotes: bool,
+    /// How far a pair of quotation marks may reach: one line (default) or
+    /// the whole text passed in.
+    pub quote_scope: QuoteScope,
+    /// Which digits to use. Digits that are part of an English word or code
+    /// (`x265`, `1080p`, `COVID-19`) are never converted.
+    pub digits: Digits,
+}
+
+impl Options {
+    /// The default: encoding fixes, plus mai yamok spaced the Royal
+    /// Institute way. Every other style choice is off.
+    pub const fn new() -> Self {
+        Self::encoding_only().yamok(Yamok::Spaced)
+    }
+
+    /// Encoding fixes only (old PDF codes included). Every style choice is
+    /// off, mai yamok included.
+    pub const fn encoding_only() -> Self {
+        Options {
+            fix_pdf_codes: true,
+            remove_invisible: false,
+            unify_spaces: false,
+            collapse_spaces: false,
+            yamok: Yamok::Keep,
+            ellipsis: Ellipsis::Keep,
+            quotes: Quotes::Keep,
+            tight_quotes: false,
+            quote_scope: QuoteScope::Line,
+            digits: Digits::Keep,
+        }
+    }
+
+    /// A set for Thai fiction manuscripts: invisible characters removed,
+    /// spaces made plain and single, ๆ spaced the Royal Institute way,
+    /// `...` written as `…`, curly quotes facing the right way, and no
+    /// spaces just inside quotes. Digits are left alone. Change any of these
+    /// with the builder methods.
+    pub const fn novel() -> Self {
+        Options {
+            fix_pdf_codes: true,
+            remove_invisible: true,
+            unify_spaces: true,
+            collapse_spaces: true,
+            yamok: Yamok::Spaced,
+            ellipsis: Ellipsis::Char,
+            quotes: Quotes::Curly,
+            tight_quotes: true,
+            quote_scope: QuoteScope::Line,
+            digits: Digits::Keep,
+        }
+    }
+
+    /// Turn old PDF font codes back into Thai, or not.
+    pub const fn fix_pdf_codes(mut self, on: bool) -> Self {
+        self.fix_pdf_codes = on;
+        self
+    }
+
+    /// Remove invisible characters, or not.
+    pub const fn remove_invisible(mut self, on: bool) -> Self {
+        self.remove_invisible = on;
+        self
+    }
+
+    /// Make look-alike spaces plain, or not.
+    pub const fn unify_spaces(mut self, on: bool) -> Self {
+        self.unify_spaces = on;
+        self
+    }
+
+    /// Collapse repeated spaces, or not.
+    pub const fn collapse_spaces(mut self, on: bool) -> Self {
+        self.collapse_spaces = on;
+        self
+    }
+
+    /// Choose how to space mai yamok (ๆ).
+    pub const fn yamok(mut self, style: Yamok) -> Self {
+        self.yamok = style;
+        self
+    }
+
+    /// Choose how to write an ellipsis.
+    pub const fn ellipsis(mut self, style: Ellipsis) -> Self {
+        self.ellipsis = style;
+        self
+    }
+
+    /// Choose how to write quotation marks.
+    pub const fn quotes(mut self, style: Quotes) -> Self {
+        self.quotes = style;
+        self
+    }
+
+    /// Remove spaces just inside quotation marks, or not.
+    pub const fn tight_quotes(mut self, on: bool) -> Self {
+        self.tight_quotes = on;
+        self
+    }
+
+    /// Choose how far a pair of quotation marks may reach.
+    pub const fn quote_scope(mut self, scope: QuoteScope) -> Self {
+        self.quote_scope = scope;
+        self
+    }
+
+    /// Choose which digits to use.
+    pub const fn digits(mut self, style: Digits) -> Self {
+        self.digits = style;
+        self
+    }
+}
+
+impl Default for Options {
+    /// Same as [`Options::new`].
+    fn default() -> Self {
+        Self::new()
+    }
+}
