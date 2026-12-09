@@ -313,7 +313,7 @@ const T = {
     private: "ทำงานในเครื่องนี้ ข้อความไม่ถูกส่งไปที่ไหน",
     count: (c, l) => `${c.toLocaleString()} ตัวอักษร · ${l.toLocaleString()} บรรทัด`,
     settings: "ตั้งค่าการตรวจ", preset: "ชุดค่า",
-    presets: { novel: "นิยาย novel()", new: "ค่าเริ่มต้น new()", encoding: "แก้รหัสอย่างเดียว encoding_only()" },
+    presets: { novel: "นิยาย novel()", subtitle: "ซับ subtitle()", new: "ค่าเริ่มต้น new()", encoding: "แก้รหัสอย่างเดียว encoding_only()" },
     findClear: "ล้างคำค้น", findPh: "ค้นในข้อความ", findNone: "ไม่เจอ", findTitle: "ค้นด้วยกุญแจค้นหาของ crate (search_key) เช่น ค้น แม่ ก็เจอ เเม่ ที่พิมพ์ผิด · Enter จุดถัดไป · Shift+Enter จุดก่อนหน้า · Esc ล้าง",
     keyRun: "ตรวจ", keyNext: "จุดถัดไป", zoomTitle: ["ตัวเล็ก", "ตัวกลาง", "ตัวใหญ่"],
     took: (ms) => `ตรวจเสร็จใน <b>${ms < 1000 ? ms.toFixed(ms < 10 ? 1 : 0) + "</b> มิลลิวินาที" : (ms / 1000).toFixed(2) + "</b> วินาที"}`,
@@ -365,7 +365,7 @@ const T = {
     private: "Runs on this computer. The text goes nowhere.",
     count: (c, l) => `${c.toLocaleString()} characters · ${l.toLocaleString()} lines`,
     settings: "Check settings", preset: "Preset",
-    presets: { novel: "Novel novel()", new: "Default new()", encoding: "Encoding only encoding_only()" },
+    presets: { novel: "Novel novel()", subtitle: "Subtitles subtitle()", new: "Default new()", encoding: "Encoding only encoding_only()" },
     findClear: "Clear the search", findPh: "Search the text", findNone: "none", findTitle: "Searches with the crate's search keys (search_key): แม่ also finds เเม่ typed wrong · Enter next · Shift+Enter previous · Esc clear",
     keyRun: "check", keyNext: "next point", zoomTitle: ["Small text", "Medium text", "Large text"],
     took: (ms) => `checked in <b>${ms < 1000 ? ms.toFixed(ms < 10 ? 1 : 0) + " ms" : (ms / 1000).toFixed(2) + " s"}</b>`,
@@ -446,6 +446,7 @@ let preset = "novel";
 const undoStack = [];
 const PRESETS = {
   novel:    { fix_pdf_codes: 1, remove_invisible: 1, drop_orphan_marks: 0, unify_spaces: 1, collapse_spaces: 1, tight_quotes: 1, quote_scope: 0, yamok: 1, ellipsis: 1, quotes: 1, digits: 0 },
+  subtitle: { fix_pdf_codes: 1, remove_invisible: 1, drop_orphan_marks: 0, unify_spaces: 1, collapse_spaces: 1, tight_quotes: 0, quote_scope: 0, yamok: 1, ellipsis: 0, quotes: 0, digits: 0 },
   new:      { fix_pdf_codes: 1, remove_invisible: 0, drop_orphan_marks: 0, unify_spaces: 0, collapse_spaces: 0, tight_quotes: 0, quote_scope: 0, yamok: 1, ellipsis: 0, quotes: 0, digits: 0 },
   encoding: { fix_pdf_codes: 1, remove_invisible: 0, drop_orphan_marks: 0, unify_spaces: 0, collapse_spaces: 0, tight_quotes: 0, quote_scope: 0, yamok: 0, ellipsis: 0, quotes: 0, digits: 0 },
 };

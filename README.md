@@ -2,6 +2,8 @@
 
 **English** | [ไทย](README.th.md)
 
+**[Try it in your browser](https://sirawitphaopha.github.io/thai-tidy/demo/)** — paste any Thai text and see every repair, with nothing to install.
+
 Thai text often looks perfect on screen while the characters underneath are in the wrong order. A reader never notices, but search, comparison and sorting quietly fail: `เเม่` typed with two `เ` is not the word `แม่`, and a tone mark typed before its vowel makes a different string from the correct one. `thai-tidy` puts such text back into the standard order, and can also tidy the writing style of a whole manuscript so it reads consistently. It is made for novels, subtitles and file names.
 
 ```rust
@@ -85,6 +87,10 @@ Invisible characters removed, spaces made plain and single, mai yamok (ๆ) spac
 use thai_tidy::{Options, Quotes};
 let mine = Options::novel().quotes(Quotes::Straight);
 ```
+
+### The subtitle preset, `Options::subtitle()`
+
+For subtitles, one line at a time: encoding repaired, invisible characters removed, spaces made plain and single, mai yamok (ๆ) spaced. Ellipses, quotes and digits are off, left to the team's own style. Every preset has every option, they only start with different ones on, so `Options::subtitle().ellipsis(Ellipsis::Char)` works like any other setting. The crate reads no subtitle format: the program that opens the file passes each line's visible text (next section).
 
 ## Text with tags (ASS and SRT subtitles, Markdown, HTML, Word)
 

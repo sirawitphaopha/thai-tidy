@@ -54,6 +54,7 @@ fn presets() -> Vec<Options> {
         Options::encoding_only().tight_quotes(true),
         Options::new().fix_pdf_codes(false),
         Options::novel().quote_scope(QuoteScope::Text),
+        Options::subtitle(),
         Options::novel().drop_orphan_marks(true),
         Options::encoding_only().drop_orphan_marks(true),
         Options::new().drop_orphan_marks(true).fix_pdf_codes(false),

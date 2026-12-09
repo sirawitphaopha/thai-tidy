@@ -104,6 +104,35 @@ impl Options {
         }
     }
 
+    /// A set for subtitles, one line at a time: invisible characters
+    /// removed, spaces made plain and single, and ๆ spaced the Royal
+    /// Institute way. Ellipses, quotes and digits are off, left to the
+    /// team's own style; turn them on with the builder methods like in any
+    /// other set. Quotes pair within one line.
+    ///
+    /// The crate knows no subtitle format: the program that reads the file
+    /// passes each line's visible text (tags hidden, see
+    /// [`normalize_pieces`](crate::normalize_pieces)).
+    ///
+    /// ```
+    /// use thai_tidy::{normalize_with, Ellipsis, Options};
+    /// let line = "เเม่บอกว่า\u{200B}เด็กๆ\u{00A0}ไปนอน...  \"เดี๋ยวนี้\"";
+    /// assert_eq!(
+    ///     normalize_with(line, Options::subtitle()),
+    ///     "แม่บอกว่าเด็ก ๆ ไปนอน... \"เดี๋ยวนี้\""
+    /// );
+    /// // Every option works here too, for example a one-character ellipsis:
+    /// let mine = Options::subtitle().ellipsis(Ellipsis::Char);
+    /// assert_eq!(normalize_with("ไปนอน...", mine), "ไปนอน…");
+    /// ```
+    pub const fn subtitle() -> Self {
+        Self::encoding_only()
+            .remove_invisible(true)
+            .unify_spaces(true)
+            .collapse_spaces(true)
+            .yamok(Yamok::Spaced)
+    }
+
     /// Turn old PDF font codes back into Thai, or not.
     pub const fn fix_pdf_codes(mut self, on: bool) -> Self {
         self.fix_pdf_codes = on;

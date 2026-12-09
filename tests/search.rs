@@ -91,6 +91,23 @@ fn matches_do_not_overlap_and_come_in_order() {
 }
 
 #[test]
+fn quotes_and_digits_get_one_key_wherever_they_stand() {
+    // After a number “ reads as an inch mark when no quote is open, and as
+    // a closing quote when one is; the key must not depend on that.
+    assert_eq!(found("\"๑“", "๑\""), ["๑“"]);
+    assert_eq!(search_key("จอ 24“"), search_key("จอ 24\""));
+    assert_eq!(search_key("x๑"), search_key("x1"));
+}
+
+#[test]
+fn matches_on_the_same_typed_character_join() {
+    // … gives three dots in the key, so two matches can share one typed
+    // character; they become one range that still holds the needle.
+    assert_eq!(found("………", ".…"), ["………"]);
+    assert_eq!(found("รอ…", "."), ["…"]);
+}
+
+#[test]
 fn empty_or_missing_needle_finds_nothing() {
     assert!(find_all("แม่น้ำ", "").is_empty());
     assert!(find_all("แม่น้ำ", "\u{200B}").is_empty());

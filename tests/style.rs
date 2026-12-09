@@ -26,6 +26,29 @@ fn encoding_only_leaves_all_style_alone() {
 }
 
 #[test]
+fn subtitle_preset_repairs_but_keeps_the_team_style() {
+    let o = Options::subtitle();
+    assert!(o.fix_pdf_codes && o.remove_invisible && o.unify_spaces && o.collapse_spaces);
+    assert!(!o.tight_quotes && !o.drop_orphan_marks);
+    assert_eq!(o.yamok, Yamok::Spaced);
+    assert_eq!((o.ellipsis, o.quotes, o.digits), (Ellipsis::Keep, Quotes::Keep, Digits::Keep));
+    // Encoding repaired, invisible and odd spaces cleaned, spaces single,
+    // ๆ spaced; three dots, straight quotes and Thai digits stay.
+    let line = "ตอน ๑ เเม่\u{200B}บอกว่า\u{00A0}เด็กๆ  \"ไปนอน...\"";
+    assert_eq!(with(o, line), "ตอน ๑ แม่บอกว่า เด็ก ๆ \"ไปนอน...\"");
+}
+
+#[test]
+fn every_preset_takes_every_option() {
+    // The sets differ only in which options start on; each one can turn on
+    // the rest.
+    let subtitle = Options::subtitle().ellipsis(Ellipsis::Char).quotes(Quotes::Curly).digits(Digits::Arabic);
+    assert_eq!(with(subtitle, "ตอน ๑ \"ไป...\""), "ตอน 1 “ไป…”");
+    let novel = Options::novel().collapse_spaces(false).quotes(Quotes::Keep);
+    assert_eq!(with(novel, "ไป  \"มา\""), "ไป  \"มา\"");
+}
+
+#[test]
 fn default_and_new_are_the_same() {
     assert_eq!(Options::default(), Options::new());
     assert_eq!(Options::new().yamok, Yamok::Spaced);

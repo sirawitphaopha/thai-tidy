@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.1.2: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.1.3: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -170,22 +170,24 @@ assert!(is_normalized_with("เด็กๆ", Options::encoding_only()));
 
 ### Presets
 
-| Option | `encoding_only()` | `new()` (default) | `novel()` |
-| --- | --- | --- | --- |
-| Thai encoding repairs | always on | always on | always on |
-| `fix_pdf_codes` old PDF codes | on | on | on |
-| `remove_invisible` invisible characters | off | off | on |
-| `drop_orphan_marks` marks with no consonant removed | off | off | off |
-| `unify_spaces` odd spaces made plain | off | off | on |
-| `collapse_spaces` repeated spaces made one | off | off | on |
-| `yamok` mai yamok (ๆ) | `Keep` | `Spaced` | `Spaced` |
-| `ellipsis` ellipsis | `Keep` | `Keep` | `Char` … |
-| `quotes` quotation marks | `Keep` | `Keep` | `Curly` |
-| `tight_quotes` spaces inside quotes removed | off | off | on |
-| `quote_scope` how far quotes pair | `Line` | `Line` | `Line` |
-| `digits` digits | `Keep` | `Keep` | `Keep` |
+| Option | `encoding_only()` | `new()` (default) | `novel()` | `subtitle()` |
+| --- | --- | --- | --- | --- |
+| Thai encoding repairs | always on | always on | always on | always on |
+| `fix_pdf_codes` old PDF codes | on | on | on | on |
+| `remove_invisible` invisible characters | off | off | on | on |
+| `drop_orphan_marks` marks with no consonant removed | off | off | off | off |
+| `unify_spaces` odd spaces made plain | off | off | on | on |
+| `collapse_spaces` repeated spaces made one | off | off | on | on |
+| `yamok` mai yamok (ๆ) | `Keep` | `Spaced` | `Spaced` | `Spaced` |
+| `ellipsis` ellipsis | `Keep` | `Keep` | `Char` … | `Keep` |
+| `quotes` quotation marks | `Keep` | `Keep` | `Curly` | `Keep` |
+| `tight_quotes` spaces inside quotes removed | off | off | on | off |
+| `quote_scope` how far quotes pair | `Line` | `Line` | `Line` | `Line` |
+| `digits` digits | `Keep` | `Keep` | `Keep` | `Keep` |
 
 `Options::default()` is the same as `Options::new()`.
+
+Every preset is the same `Options` with every option in it; the presets differ only in which options start on. Any option can be turned on or off on top of any preset, for example `Options::subtitle().ellipsis(Ellipsis::Char)`.
 
 ### Switching options one by one
 
@@ -583,6 +585,17 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.1.3 (2026-12-09)
+
+New
+
+- The preset `Options::subtitle()` for subtitle lines: encoding repairs, invisible characters removed, spaces made plain and single, mai yamok (ๆ) spaced. Ellipses, quotes and digits are off, left to the team's own style
+
+Fixed
+
+- `find_all`: two matches that share one typed character (an ellipsis `…` is three dots in the key) now join into one range; before, the second range could be cut so short that it no longer held the needle
+- `search_key` and `find_all`: quotes and Thai digits now get one key wherever they stand; before, a `“` after a number could read as an inch mark in one place and as a quote in another, so the same text could miss
 
 ### 0.1.2 (2026-12-09)
 
