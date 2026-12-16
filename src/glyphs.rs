@@ -1,6 +1,8 @@
 //! What kind of character this is (a space, a quote, a digit, an emoji),
 //! and rules that look at the characters around it.
 
+use crate::Options;
+
 pub(crate) const YAMOK: char = '\u{0E46}';
 pub(crate) const PAIYAN: char = '\u{0E2F}';
 pub(crate) const ELLIPSIS: char = '\u{2026}';
@@ -33,12 +35,12 @@ pub(crate) fn is_any_digit(c: char) -> bool {
 
 /// Is the digit at `i` part of an English word or code such as `x265`,
 /// `1080p`, `COVID-19` or `H.264`? Such digits are never converted.
-pub(crate) fn in_latin_word(chars: &[char], i: usize) -> bool {
-    let left = (0..i).rev().take_while(|&k| is_code_part_at(chars, k));
-    let right = (i + 1..chars.len()).take_while(|&k| is_code_part_at(chars, k));
+pub(crate) fn in_latin_word(chars: &[char], i: usize, o: Options) -> bool {
+    let left = (0..i).rev().take_while(|&k| is_code_part_at(chars, k, o));
+    let right = (i + 1..chars.len()).take_while(|&k| is_code_part_at(chars, k, o));
     left.chain(right)
         .any(|k| chars.get(k).is_some_and(char::is_ascii_alphabetic))
-        || time_before_am_pm(chars, i)
+        || time_before_am_pm(chars, i, o)
 }
 
 /// Characters that hold an English word or code together.
@@ -46,21 +48,85 @@ fn is_code_part(c: char) -> bool {
     c.is_ascii_alphanumeric() || is_any_digit(c) || matches!(c, '-' | '_' | '.' | ':' | '/' | '+')
 }
 
-/// Is the character at `k` part of a run of 3 or more dots (`...`), which is
-/// an ellipsis (a word boundary) rather than a decimal point or code separator?
-fn is_ellipsis_dot(chars: &[char], k: usize) -> bool {
+/// Is the character at `k` part of a run of 3 or more dots (`...`), or of a
+/// spaced-dot ellipsis (`. . .`) when `o.spaced_dots` is on, which is an
+/// ellipsis (a word boundary) rather than a decimal point or code separator?
+fn is_ellipsis_dot(chars: &[char], k: usize, o: Options) -> bool {
     if chars.get(k) != Some(&'.') {
         return false;
     }
     let left = chars.get(..k).unwrap_or(&[]).iter().rev().take_while(|&&c| c == '.').count();
     let right = chars.get(k + 1..).unwrap_or(&[]).iter().take_while(|&&c| c == '.').count();
-    left + 1 + right >= 3
+    if left + 1 + right >= 3 {
+        return true;
+    }
+    if !o.spaced_dots || left > 0 || right > 0 {
+        return false;
+    }
+    is_spaced_ellipsis_dot(chars, k, o)
+}
+
+/// Is the single dot at `k` part of a spaced-dot ellipsis (`. . .`, 3 or more
+/// dots separated by spaces matching the `spaced_dots` rules)?
+fn is_spaced_ellipsis_dot(chars: &[char], k: usize, o: Options) -> bool {
+    let gap_char = |c: char| c == ' ' || (o.unify_spaces && is_odd_space(c));
+    let gap_ok = |g: usize| g == 1 || (g > 1 && o.collapse_spaces);
+    let mut dots = 1usize;
+
+    let mut first = k;
+    loop {
+        let gap = chars
+            .get(..first)
+            .unwrap_or(&[])
+            .iter()
+            .rev()
+            .take_while(|&&c| gap_char(c))
+            .count();
+        if !gap_ok(gap) {
+            break;
+        }
+        let Some(prev_dot) = first.checked_sub(gap + 1) else {
+            break;
+        };
+        if chars.get(prev_dot) != Some(&'.') {
+            break;
+        }
+        first = prev_dot;
+        dots += 1;
+    }
+    if first > 0 && chars.get(first - 1) == Some(&'.') {
+        return false;
+    }
+
+    let mut last = k;
+    loop {
+        let gap = chars
+            .get(last + 1..)
+            .unwrap_or(&[])
+            .iter()
+            .take_while(|&&c| gap_char(c))
+            .count();
+        if !gap_ok(gap) {
+            break;
+        }
+        let next_dot = last + 1 + gap;
+        if chars.get(next_dot) != Some(&'.') {
+            break;
+        }
+        last = next_dot;
+        dots += 1;
+    }
+    if chars.get(last + 1) == Some(&'.') {
+        return false;
+    }
+
+    dots >= 3
 }
 
 /// Is the character at `k` part of an English word, code, or clock time
-/// (treating `...` and longer dot runs as a boundary, like `…`)?
-fn is_code_part_at(chars: &[char], k: usize) -> bool {
-    chars.get(k).is_some_and(|&c| is_code_part(c) && !is_ellipsis_dot(chars, k))
+/// (treating `...` and spaced-dot runs as a boundary, like `…`)?
+fn is_code_part_at(chars: &[char], k: usize, o: Options) -> bool {
+    chars.get(k).is_some_and(|&c| is_code_part(c) && !is_ellipsis_dot(chars, k, o))
 }
 
 /// How many characters the AM or PM at `i` takes: `am` `pm` `a.m.` `p.m.`
@@ -137,9 +203,9 @@ fn is_clock_time(s: &[char]) -> bool {
 
 /// Is the digit at `i` part of a time followed by spaces and AM or PM, as
 /// in `10:30 PM`? The time belongs to the English words after it.
-fn time_before_am_pm(chars: &[char], i: usize) -> bool {
-    let start = i - (0..i).rev().take_while(|&k| is_code_part_at(chars, k)).count();
-    let end = i + 1 + (i + 1..chars.len()).take_while(|&k| is_code_part_at(chars, k)).count();
+fn time_before_am_pm(chars: &[char], i: usize, o: Options) -> bool {
+    let start = i - (0..i).rev().take_while(|&k| is_code_part_at(chars, k, o)).count();
+    let end = i + 1 + (i + 1..chars.len()).take_while(|&k| is_code_part_at(chars, k, o)).count();
     let Some(token) = chars.get(start..end) else {
         return false;
     };
@@ -159,17 +225,17 @@ fn time_before_am_pm(chars: &[char], i: usize) -> bool {
 /// Only a real clock time counts, so codes such as `x265pm` and plain numbers
 /// such as `1000pm` are left alone. Returns how many characters the AM or PM
 /// takes.
-pub(crate) fn am_pm_after_time(chars: &[char], i: usize) -> Option<usize> {
+pub(crate) fn am_pm_after_time(chars: &[char], i: usize, o: Options) -> Option<usize> {
     let before = chars.get(..i).unwrap_or(&[]);
     let time = (0..before.len())
         .rev()
         .take_while(|&k| {
             before
                 .get(k)
-                .is_some_and(|&c| (is_any_digit(c) || c == ':' || c == '.') && !is_ellipsis_dot(chars, k))
+                .is_some_and(|&c| (is_any_digit(c) || c == ':' || c == '.') && !is_ellipsis_dot(chars, k, o))
         })
         .count();
-    let joined_to_code = i.checked_sub(time + 1).is_some_and(|k| is_code_part_at(chars, k));
+    let joined_to_code = i.checked_sub(time + 1).is_some_and(|k| is_code_part_at(chars, k, o));
     let token = before.get(i - time..i)?;
     if joined_to_code || !is_clock_time(token) {
         return None;

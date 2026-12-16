@@ -94,6 +94,7 @@ impl FixKind {
     /// assert_eq!(FixKind::ConflictingMarks.level(), Level::Check);
     /// assert_eq!(FixKind::OrphanMark.level(), Level::Unfixed);
     /// ```
+    #[must_use]
     pub const fn level(self) -> Level {
         match self {
             FixKind::ConflictingMarks | FixKind::TagMoved | FixKind::OrphanMarkRemoved => {

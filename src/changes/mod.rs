@@ -44,6 +44,7 @@ impl Change {
     /// [`Level::Unfixed`] when nothing is proposed, otherwise
     /// [`Level::Check`] when any repair behind it is a guess, otherwise
     /// [`Level::Sure`].
+    #[must_use]
     pub fn level(&self) -> Level {
         let fixed = self
             .fixes
@@ -68,6 +69,7 @@ impl Change {
     /// let (_, changes) = normalize_changes(text, Options::new());
     /// assert_eq!(changes[0].apply_to(text), "แม่กับลูกๆ");
     /// ```
+    #[must_use]
     pub fn apply_to(&self, input: &str) -> String {
         let end = self.byte_index + self.byte_len;
         let mut s = String::with_capacity(input.len() + self.replacement.len());
@@ -90,7 +92,11 @@ impl Change {
     /// let (_, changes) = normalize_pieces_changes(&pieces, Options::new());
     /// assert_eq!(changes[1].apply_to_pieces(&pieces), ["เด็กๆ", "แม่"]);
     /// ```
+    #[must_use]
     pub fn apply_to_pieces<S: AsRef<str>>(&self, pieces: &[S]) -> Vec<String> {
+        if self.level() == Level::Unfixed {
+            return pieces.iter().map(|s| String::from(s.as_ref())).collect();
+        }
         let c_end = self.byte_index + self.byte_len;
         let mut out = Vec::with_capacity(pieces.len());
         let mut p_start = 0;
@@ -134,6 +140,7 @@ impl Change {
 /// assert_eq!(changes[1].replacement, " ๆ");            // ๆ spaced
 /// assert_eq!(changes[2].level(), Level::Unfixed);       // a stray mai ek, only reported
 /// ```
+#[must_use]
 pub fn normalize_changes(text: &str, options: Options) -> (String, Vec<Change>) {
     let mut fixes = Vec::new();
     let mut origin = Vec::new();

@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.3.1: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.3.2: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -701,6 +701,18 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.3.2 (2026-12-16)
+
+Fixed
+
+- Clock times with dotted AM/PM right before an ellipsis (`10:30a.m...`, `10:30p.m...`, `10:30a.m. . .`) now convert the ellipsis on the first pass and stay identical on repeated runs
+- A spaced-dot ellipsis (`. . .`) before a clock time is treated as a word boundary when `spaced_dots` is on, so `. . .10:30PM` becomes `...10:30 PM` on the first pass and `. . .10:30 PM` keeps Arabic digits even with `Digits::Thai`
+- `normalize_pieces_changes` and `Change::apply_to_pieces` no longer merge edits across tags or emit a false `TagMoved` when characters did not move across pieces (`PaiyanSpacing`, `AmPmSpace`, `TrailingSpace`, and `Level::Unfixed` spans)
+
+Improved
+
+- Added `#[must_use]` on public pure functions and option builders, avoided allocating on the fast path for `ImpossibleMarks`, hardened length/offset checks in the WebAssembly bridges, expanded property tests and npm `Options`/`FixKind` parity checks, and added a `justfile`
 
 ### 0.3.1 (2026-12-09)
 

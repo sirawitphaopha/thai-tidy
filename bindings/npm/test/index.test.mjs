@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   normalize,
   normalizeReport,
@@ -186,4 +189,43 @@ test("normalizePieces and normalizePiecesChanges match the crate", () => {
     "เเ",
   );
   assert.equal(pc.changes[1].replacement, "แ");
+});
+
+test("npm wrapper, TypeScript types, and WASM bridge cover every crate Option and FixKind", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const pkgRoot = join(here, "..");
+  const repoRoot = join(pkgRoot, "..", "..");
+  const read = (p) => readFileSync(p, "utf8").replaceAll("\r\n", "\n");
+  const toCamel = (s) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+
+  const reportSrc = read(join(repoRoot, "src", "report.rs"));
+  const fixKindBlock = reportSrc.match(/pub enum FixKind \{([\s\S]*?)\n\}/);
+  assert.ok(fixKindBlock, "FixKind enum not found in src/report.rs");
+  const crateKinds = [...fixKindBlock[1].matchAll(/^\s+([A-Z][A-Za-z0-9]+),/gm)].map((m) => m[1]);
+
+  const optionsSrc = read(join(repoRoot, "src", "options.rs"));
+  const optionsBlock = optionsSrc.match(/pub struct Options \{([\s\S]*?)\n\}/);
+  assert.ok(optionsBlock, "Options struct not found in src/options.rs");
+  const crateOpts = [...optionsBlock[1].matchAll(/^\s+pub\s+([a-z_]+)\s*:/gm)].map((m) => m[1]);
+
+  const dts = read(join(pkgRoot, "index.d.ts"));
+  const dtsKindsBlock = dts.match(/export type FixKind =([\s\S]*?);/);
+  assert.ok(dtsKindsBlock, "FixKind union not found in index.d.ts");
+  const dtsKinds = [...dtsKindsBlock[1].matchAll(/"([A-Z][A-Za-z0-9]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(dtsKinds, crateKinds, "index.d.ts FixKind out of sync with src/report.rs");
+
+  const dtsOptsBlock = dts.match(/export interface Options \{([\s\S]*?)\n\}/);
+  assert.ok(dtsOptsBlock, "Options interface not found in index.d.ts");
+  const dtsOpts = new Set([...dtsOptsBlock[1].matchAll(/^\s+([a-zA-Z0-9]+)\?:/gm)].map((m) => m[1]));
+
+  const mjs = read(join(pkgRoot, "index.mjs"));
+  const bridge = read(join(pkgRoot, "src", "lib.rs"));
+
+  for (const snake of crateOpts) {
+    const camel = toCamel(snake);
+    assert.ok(dtsOpts.has(camel), `index.d.ts Options missing ${camel} (from Options::${snake})`);
+    assert.ok(mjs.includes(`opts.${camel}`), `index.mjs packOptions missing opts.${camel}`);
+    assert.ok(bridge.includes(`o.${snake}`), `bindings/npm/src/lib.rs flags() missing o.${snake}`);
+    assert.ok(bridge.includes(`.${snake}(`), `bindings/npm/src/lib.rs options() missing .${snake}(...)`);
+  }
 });

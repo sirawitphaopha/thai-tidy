@@ -203,3 +203,29 @@ fn pieces_changes_apply_one_by_one_and_handle_cross_piece_fixes() {
     assert!(split_changes[0].fixes.iter().any(|f| f.kind == FixKind::TagMoved));
     assert_eq!(split_changes[0].apply_to_pieces(&split), ["ข\u{0E35}\u{0E49}", "", ""]);
 }
+
+#[test]
+fn pieces_changes_preserve_tags_when_nothing_moved_across_pieces() {
+    let cases: &[(&[&str], Options, &[&str])] = &[
+        (&["ขนม", "ฯ", "ลฯ", "มากมาย"], Options::new().paiyan_spacing(true), &["ขนม", " ฯ", "ลฯ ", "มากมาย"]),
+        (&["10:30", "P", "M"], Options::new(), &["10:30", " P", "M"]),
+        (&["กรุงเทพ", " ", "ฯ"], Options::new().paiyan_spacing(true), &["กรุงเทพ", "", "ฯ"]),
+        (&["ไป", " ", " "], Options::subtitle(), &["ไป", "", ""]),
+        (&["ก", "\u{0E34}", "\u{0E39}"], Options::encoding_only(), &["ก", "\u{0E34}", "\u{0E39}"]),
+    ];
+    for &(pieces, opts, want) in cases {
+        let (fixed, changes) = thai_tidy::normalize_pieces_changes(pieces, opts);
+        assert_eq!(fixed, want, "pieces={pieces:?}");
+        for c in &changes {
+            assert!(
+                !c.fixes.iter().any(|f| f.kind == FixKind::TagMoved),
+                "unexpected TagMoved for {pieces:?}: {c:?}"
+            );
+        }
+        let mut rebuilt: Vec<String> = pieces.iter().map(|s| (*s).to_string()).collect();
+        for c in changes.iter().rev() {
+            rebuilt = c.apply_to_pieces(&rebuilt);
+        }
+        assert_eq!(rebuilt, want, "apply_to_pieces mismatch for {pieces:?}: {changes:?}");
+    }
+}

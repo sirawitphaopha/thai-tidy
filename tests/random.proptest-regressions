@@ -18,3 +18,5 @@ cc e443efdba26cfcfe393bfafbf9f5344587c4b39d3e1ce73339a8125ea0e9e0a8 # shrinks to
 cc c73a7e06002dd2f69218a755fe4964639848dbddb5ad5c53904394ae6b540c97 # shrinks to s = "ก\u{e38}\u{f701}ก\u{f70a}\u{f70a}"
 cc 5d7a3917fbbb1a387eab1e661077db1fcf7ac4babc83b9c19906b94476dd708d # shrinks to s = "ก\u{e4d}า\u{f885}"
 cc f138392060c313e342b848e6ce65a9108b7da71399dfb32a059c048f9ff22cab # shrinks to s = "…1PM"
+cc 84b2cd33a065f8e8d6e69023c7b9748e20a5a145159d272e2da0ee3b89134365 # shrinks to s = "กกเ\u{f70a}\u{f70a}", cuts = [4]
+cc 39861c44b38b9ff884af706ff075255e8e2d2c6e297e6dd93ee8f764d632ec08 # shrinks to s = "กกกกกกกกกก\u{f70a}\u{f70a}ำๆ", cuts = [10]

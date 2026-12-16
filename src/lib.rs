@@ -1,6 +1,13 @@
 //! Fix common Thai typing and encoding mistakes, and optionally tidy the
 //! writing style.
 //!
+//! **[Try it in your browser](https://sirawitphaopha.github.io/thai-tidy/demo/)**:
+//! paste any Thai text and see every repair, with nothing to install.
+//!
+//! Full guides (with every option, tagged text, search keys, and version
+//! history) are included right here in [`guide`] (English) and [`guide_th`]
+//! (ไทย).
+//!
 //! # Part 1: encoding fixes (always on)
 //!
 //! Thai text that looks correct on screen is often stored in the wrong
@@ -101,6 +108,7 @@
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
+#![cfg_attr(docsrs, feature(doc_cfg))]
 
 extern crate alloc;
 
@@ -141,6 +149,7 @@ pub use style::{Digits, Ellipsis, QuoteScope, Quotes, Yamok};
 /// // น + ำ + ้ (sara am typed first)  ->  น + ้ + ำ
 /// assert_eq!(normalize("\u{0E19}\u{0E33}\u{0E49}"), "\u{0E19}\u{0E49}\u{0E33}");
 /// ```
+#[must_use]
 pub fn normalize(text: &str) -> Cow<'_, str> {
     normalize_with(text, Options::new())
 }
@@ -152,6 +161,7 @@ pub fn normalize(text: &str) -> Cow<'_, str> {
 /// let opts = Options::new().quotes(Quotes::Curly);
 /// assert_eq!(normalize_with("เขาว่า\"ไป\"", opts), "เขาว่า“ไป”");
 /// ```
+#[must_use]
 pub fn normalize_with(text: &str, options: Options) -> Cow<'_, str> {
     if !needs_work(text, options) {
         return Cow::Borrowed(text);
@@ -178,6 +188,7 @@ pub fn normalize_with(text: &str, options: Options) -> Cow<'_, str> {
 /// assert_eq!(fixes[0].kind, FixKind::DoubleSaraE);
 /// assert_eq!(fixes[0].char_index, 0);
 /// ```
+#[must_use]
 pub fn normalize_report(text: &str, options: Options) -> (String, Vec<Fix>) {
     let mut fixes = Vec::new();
     let out = process(text, options, Some(&mut fixes), None, None);
@@ -193,22 +204,26 @@ pub fn normalize_report(text: &str, options: Options) -> (String, Vec<Fix>) {
 /// assert!(!is_normalized("เเม่"));
 /// assert!(!is_normalized("เด็กๆ")); // ๆ is spaced by default
 /// ```
+#[must_use]
 pub fn is_normalized(text: &str) -> bool {
     is_normalized_with(text, Options::new())
 }
 
 /// `true` when [`normalize_with`] would leave the text exactly as it is.
+#[must_use]
 pub fn is_normalized_with(text: &str, options: Options) -> bool {
     matches!(normalize_with(text, options), Cow::Borrowed(_))
 }
 
-/// Runs every code example in GUIDE.md as a test, so the guide cannot drift
-/// away from the code.
-#[cfg(doctest)]
+/// The full English guide (embedded from `GUIDE.md`). Every code example runs
+/// as a doctest whenever `cargo test` runs, so the guide cannot drift away
+/// from the code.
+#[cfg(any(doc, doctest))]
 #[doc = include_str!("../GUIDE.md")]
-pub struct GuideExamples;
+pub mod guide {}
 
-/// The same for the Thai guide, GUIDE.th.md.
-#[cfg(doctest)]
+/// The full Thai guide (embedded from `GUIDE.th.md`). Every code example runs
+/// as a doctest whenever `cargo test` runs.
+#[cfg(any(doc, doctest))]
 #[doc = include_str!("../GUIDE.th.md")]
-pub struct GuideExamplesThai;
+pub mod guide_th {}

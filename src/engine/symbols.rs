@@ -79,17 +79,15 @@ pub(super) fn am_pm_space(st: &mut State<'_>, c: char) -> bool {
     if !st.o.space_before_am_pm || !matches!(c, 'a' | 'A' | 'p' | 'P') {
         return false;
     }
-    let Some(len) = am_pm_after_time(&st.chars, st.i) else {
+    let Some(len) = am_pm_after_time(&st.chars, st.i, st.o) else {
         return false;
     };
     let from = st.here();
     st.out.push(' ', from);
     st.fix_range(FixKind::AmPmSpace, st.i, st.i + len - 1);
-    for _ in 0..len {
-        if let Some(ch) = st.peek(0) {
-            st.keep(ch);
-        }
-    }
+    // Keep only the first letter so a trailing ellipsis on `a.m...` or
+    // `a.m. . .` is still seen by the ellipsis handler in the same pass.
+    st.keep(c);
     true
 }
 
@@ -101,7 +99,7 @@ pub(super) fn digit(st: &mut State<'_>, c: char) -> bool {
         Digits::Keep => None,
     };
     match digit {
-        Some(d) if !in_latin_word(&st.chars, st.i) => {
+        Some(d) if !in_latin_word(&st.chars, st.i, st.o) => {
             st.fix_here(FixKind::Digit);
             st.keep(d);
             true

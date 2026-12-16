@@ -207,32 +207,44 @@ pub(crate) fn cluster_needs_fix(rest: impl Iterator<Item = char>) -> bool {
     let mut last: Option<Slot> = None;
     let mut has_am = false;
     let mut has_nikhahit = false;
+    let mut last_above: Option<char> = None;
+    let mut has_below = false;
+    let mut has_tone = false;
+    let mut dirty = false;
     for m in rest {
         if m == SARA_AM {
             if has_am || has_nikhahit {
-                return true; // two sara am, or nikhahit under a sara am
+                dirty = true;
             }
             has_am = true;
             continue;
         }
         if m == SARA_AA && has_nikhahit && !has_am {
-            return true; // ํ + า should be ำ
+            has_nikhahit = false;
+            has_am = true;
+            dirty = true;
+            continue;
         }
         match slot_of(m) {
             Some(slot) => {
-                if has_am {
-                    return true; // a mark typed after sara am
+                if has_am || last.is_some_and(|l| slot <= l) {
+                    dirty = true;
                 }
-                if last.is_some_and(|l| slot <= l) {
-                    return true; // out of order, or the same place twice
-                }
-                if slot == Slot::Nikhahit {
-                    has_nikhahit = true;
+                match slot {
+                    Slot::Above => last_above = Some(m),
+                    Slot::Below | Slot::Phinthu => has_below = true,
+                    Slot::Tone => has_tone = true,
+                    Slot::Nikhahit => has_nikhahit = true,
+                    Slot::Silent => {}
                 }
                 last = Some(slot);
             }
-            None => return false,
+            None => break,
         }
     }
-    false
+    let has_above = last_above.is_some();
+    let impossible = (has_above && has_below)
+        || (has_am && (has_above || has_below))
+        || (last_above == Some('\u{0E47}') && has_tone);
+    dirty && !impossible
 }

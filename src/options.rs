@@ -89,12 +89,14 @@ impl Options {
     /// The default: encoding fixes, plus mai yamok spaced the Royal
     /// Institute way and a space between a time and AM or PM. Every other
     /// style choice is off.
+    #[must_use]
     pub const fn new() -> Self {
         Self::encoding_only().yamok(Yamok::Spaced).space_before_am_pm(true)
     }
 
     /// Encoding fixes only (old PDF codes included). Every style choice is
     /// off, mai yamok included.
+    #[must_use]
     pub const fn encoding_only() -> Self {
         Options {
             fix_pdf_codes: true,
@@ -120,6 +122,7 @@ impl Options {
     /// `...` written as `…`, curly quotes facing the right way, no spaces
     /// just inside quotes, and a space between a time and AM or PM. Digits
     /// are left alone. Change any of these with the builder methods.
+    #[must_use]
     pub const fn novel() -> Self {
         Options {
             fix_pdf_codes: true,
@@ -162,6 +165,7 @@ impl Options {
     /// let mine = Options::subtitle().ellipsis(Ellipsis::Char);
     /// assert_eq!(normalize_with("ไปนอน...", mine), "ไปนอน…");
     /// ```
+    #[must_use]
     pub const fn subtitle() -> Self {
         Self::encoding_only()
             .remove_invisible(true)
@@ -173,78 +177,91 @@ impl Options {
     }
 
     /// Turn old PDF font codes back into Thai, or not.
+    #[must_use]
     pub const fn fix_pdf_codes(mut self, on: bool) -> Self {
         self.fix_pdf_codes = on;
         self
     }
 
     /// Remove invisible characters, or not.
+    #[must_use]
     pub const fn remove_invisible(mut self, on: bool) -> Self {
         self.remove_invisible = on;
         self
     }
 
     /// Remove vowels and tone marks with no consonant in front, or not.
+    #[must_use]
     pub const fn drop_orphan_marks(mut self, on: bool) -> Self {
         self.drop_orphan_marks = on;
         self
     }
 
     /// Make look-alike spaces plain, or not.
+    #[must_use]
     pub const fn unify_spaces(mut self, on: bool) -> Self {
         self.unify_spaces = on;
         self
     }
 
     /// Collapse repeated spaces, or not.
+    #[must_use]
     pub const fn collapse_spaces(mut self, on: bool) -> Self {
         self.collapse_spaces = on;
         self
     }
 
     /// Choose how to space mai yamok (ๆ).
+    #[must_use]
     pub const fn yamok(mut self, style: Yamok) -> Self {
         self.yamok = style;
         self
     }
 
     /// Choose how to write an ellipsis.
+    #[must_use]
     pub const fn ellipsis(mut self, style: Ellipsis) -> Self {
         self.ellipsis = style;
         self
     }
 
     /// Read `. . .` as an ellipsis, or not.
+    #[must_use]
     pub const fn spaced_dots(mut self, on: bool) -> Self {
         self.spaced_dots = on;
         self
     }
 
     /// Choose how to write quotation marks.
+    #[must_use]
     pub const fn quotes(mut self, style: Quotes) -> Self {
         self.quotes = style;
         self
     }
 
     /// Remove spaces just inside quotation marks, or not.
+    #[must_use]
     pub const fn tight_quotes(mut self, on: bool) -> Self {
         self.tight_quotes = on;
         self
     }
 
     /// Choose how far a pair of quotation marks may reach.
+    #[must_use]
     pub const fn quote_scope(mut self, scope: QuoteScope) -> Self {
         self.quote_scope = scope;
         self
     }
 
     /// Choose which digits to use.
+    #[must_use]
     pub const fn digits(mut self, style: Digits) -> Self {
         self.digits = style;
         self
     }
 
     /// Put a space between a time and AM or PM, or not.
+    #[must_use]
     pub const fn space_before_am_pm(mut self, on: bool) -> Self {
         self.space_before_am_pm = on;
         self
@@ -252,6 +269,7 @@ impl Options {
 
     /// Remove spaces, tabs and look-alike spaces at line ends and the end of
     /// the text, or not.
+    #[must_use]
     pub const fn trim_trailing_spaces(mut self, on: bool) -> Self {
         self.trim_trailing_spaces = on;
         self
@@ -259,6 +277,7 @@ impl Options {
 
     /// Space paiyanyai (`ฯลฯ`) and paiyannoi (`ฯ`) the Royal Institute way,
     /// or not.
+    #[must_use]
     pub const fn paiyan_spacing(mut self, on: bool) -> Self {
         self.paiyan_spacing = on;
         self

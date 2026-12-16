@@ -43,7 +43,7 @@ pub extern "C" fn output_ptr() -> *const u8 {
 /// 3 unify_spaces, 4 collapse_spaces, 5 tight_quotes, 6 quotes pair across
 /// lines, 7 spaced_dots; two bits each from 8 yamok (keep, spaced), 10 ellipsis (keep,
 /// char, dots), 12 quotes (keep, curly, straight), 14 digits (keep, arabic,
-/// thai); 16 space_before_am_pm.
+/// thai); 16 space_before_am_pm, 17 trim_trailing_spaces, 18 paiyan_spacing.
 #[allow(unsafe_code)] // only for #[no_mangle]: the page finds the function by name
 #[no_mangle]
 pub extern "C" fn check(len: usize, flags: u32) -> usize {
@@ -68,7 +68,10 @@ pub extern "C" fn find(text_len: usize, needle_len: usize) -> usize {
     let (text, needle) = INPUT.with(|b| {
         let b = b.borrow();
         let text = b.get(..text_len).unwrap_or_default();
-        let needle = b.get(text_len..text_len + needle_len).unwrap_or_default();
+        let needle = text_len
+            .checked_add(needle_len)
+            .and_then(|end| b.get(text_len..end))
+            .unwrap_or_default();
         (String::from_utf8_lossy(text).into_owned(), String::from_utf8_lossy(needle).into_owned())
     });
     let answer = hits(&text, &needle);

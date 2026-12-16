@@ -40,13 +40,16 @@ fn read_pieces(len: usize) -> Vec<String> {
         let Some(count) = read_u32_le(data, &mut off) else {
             return Vec::new();
         };
-        let mut pieces = Vec::with_capacity(count);
+        let mut pieces = Vec::with_capacity(count.min(data.len() / 4));
         for _ in 0..count {
             let Some(piece_len) = read_u32_le(data, &mut off) else {
                 break;
             };
-            let chunk = data.get(off..off + piece_len).unwrap_or_default();
-            off = off.saturating_add(piece_len);
+            let Some(end) = off.checked_add(piece_len) else {
+                break;
+            };
+            let chunk = data.get(off..end).unwrap_or_default();
+            off = end;
             pieces.push(String::from_utf8_lossy(chunk).into_owned());
         }
         pieces
@@ -198,38 +201,28 @@ pub extern "C" fn search_key_wasm(len: usize) -> usize {
 }
 
 /// Find all matches of `needle` in `haystack` (concatenated in the input
-/// buffer), returning JSON `[{"start":..., "end":..., "byteStart":..., "byteEnd":...}]`.
+/// buffer), returning JSON `[{"byteStart":..., "byteEnd":...}]`.
 #[allow(unsafe_code)] // only for #[no_mangle]: JavaScript finds the function by name
 #[no_mangle]
 pub extern "C" fn find_all_wasm(text_len: usize, needle_len: usize) -> usize {
     let (text, needle) = INPUT.with(|b| {
         let b = b.borrow();
         let t = b.get(..text_len).unwrap_or_default();
-        let n = b.get(text_len..text_len + needle_len).unwrap_or_default();
+        let n = text_len
+            .checked_add(needle_len)
+            .and_then(|end| b.get(text_len..end))
+            .unwrap_or_default();
         (
             String::from_utf8_lossy(t).into_owned(),
             String::from_utf8_lossy(n).into_owned(),
         )
     });
     let mut s = String::from("[");
-    let mut chars_before = 0;
-    let mut counted_to = 0;
     for (i, r) in find_all(&text, &needle).into_iter().enumerate() {
-        chars_before += text.get(counted_to..r.start).map_or(0, |t| t.chars().count());
-        let len = text.get(r.clone()).map_or(0, |t| t.chars().count());
         if i > 0 {
             s.push(',');
         }
-        let _ = write!(
-            s,
-            "{{\"start\":{},\"end\":{},\"byteStart\":{},\"byteEnd\":{}}}",
-            chars_before,
-            chars_before + len,
-            r.start,
-            r.end,
-        );
-        chars_before += len;
-        counted_to = r.end;
+        let _ = write!(s, "{{\"byteStart\":{},\"byteEnd\":{}}}", r.start, r.end);
     }
     s.push(']');
     write_output(s)

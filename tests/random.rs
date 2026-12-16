@@ -16,16 +16,16 @@ const POOL: &[char] = &[
     '\u{0E31}', '\u{0E34}', '\u{0E35}', '\u{0E37}', '\u{0E38}', '\u{0E39}', '\u{0E3A}', '\u{0E47}',
     '\u{0E48}', '\u{0E49}', '\u{0E4A}', '\u{0E4B}', '\u{0E4C}', '\u{0E4D}', 'ๆ', 'ฯ', '๑',
     '๒', // Thai signs and digits
-    ' ', ' ', ' ', '\n', '\t', // spaces count double so runs appear
+    ' ', ' ', ' ', '\n', '\r', '\t', // spaces count double so runs appear
     '\u{00A0}', '\u{3000}', '\u{200B}', '\u{FEFF}', // odd and invisible
-    '.', '…', ',', '!', '(', ')', '[',        // punctuation and brackets
+    '.', '…', ',', '!', '(', ')', '[', '「', '」', '『', '』', '【', '】', // punctuation and brackets
     '\u{00AD}', // soft hyphen
     '"', '\'', '\u{201C}', '\u{201D}', '\u{2018}', '\u{2019}', // quotes
     'a', 'b', 's', 'Z', '1', '9', // Latin and digits
     'p', 'm', 'P', 'M', ':', // times with AM and PM
     '\u{F70A}', '\u{F705}', '\u{F701}', '\u{F718}', '\u{F70F}', // old PDF codes
     '\u{F88B}', '\u{F88C}', '\u{F885}', '\u{F89B}', '\u{F89E}', // the same from Mac fonts
-    '\u{1F468}', '\u{1F469}', '\u{200D}', '\u{FE0F}', // emoji and the joiner
+    '\u{1F468}', '\u{1F469}', '\u{200D}', '\u{FE0F}', '\u{2194}', // emoji, joiner, arrow
     'โ', 'ไ', // more leading vowels
 ];
 
@@ -58,6 +58,9 @@ fn presets() -> Vec<Options> {
         Options::novel().quote_scope(QuoteScope::Text),
         Options::subtitle(),
         Options::novel().spaced_dots(true),
+        Options::new().spaced_dots(true),
+        Options::new().spaced_dots(true).ellipsis(Ellipsis::Dots),
+        Options::new().spaced_dots(true).digits(Digits::Thai),
         Options::subtitle().spaced_dots(true).ellipsis(Ellipsis::Char),
         Options::encoding_only().spaced_dots(true).unify_spaces(true),
         Options::novel().drop_orphan_marks(true),
@@ -250,6 +253,7 @@ proptest! {
                 rebuilt = c.apply_to_pieces(&rebuilt);
                 prop_assert_eq!(rebuilt.len(), pieces.len());
             }
+            prop_assert_eq!(&rebuilt, &expected_pieces, "options {:?} pieces {:?} changes {:?}", o, pieces, changes);
             prop_assert_eq!(rebuilt.concat(), normalize_with(&s, o).into_owned(), "options {:?} pieces {:?} changes {:?}", o, pieces, changes);
 
             for pair in changes.windows(2) {

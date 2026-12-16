@@ -80,6 +80,7 @@ fn run_pieces<S: AsRef<str>>(pieces: &[S], options: Options) -> PiecesRun {
 /// let (pieces, _) = normalize_pieces(&["เด็กๆ", "เเม่", "ข\u{0E49}\u{0E35}"], Options::new());
 /// assert_eq!(pieces, ["เด็ก ๆ ", "แม่", "ข\u{0E35}\u{0E49}"]);
 /// ```
+#[must_use]
 pub fn normalize_pieces<S: AsRef<str>>(pieces: &[S], options: Options) -> (Vec<String>, Vec<Fix>) {
     let run = run_pieces(pieces, options);
     (run.result, run.fixes)
@@ -102,6 +103,7 @@ pub fn normalize_pieces<S: AsRef<str>>(pieces: &[S], options: Options) -> (Vec<S
 /// assert_eq!(changes[1].piece, 1);
 /// assert_eq!(changes[1].apply_to_pieces(&pieces), ["เด็กๆ", "แม่"]);
 /// ```
+#[must_use]
 pub fn normalize_pieces_changes<S: AsRef<str>>(
     pieces: &[S],
     options: Options,

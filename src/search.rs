@@ -57,6 +57,7 @@ pub struct SearchOptions {
 
 impl SearchOptions {
     /// Everything on, as described on each field.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             repairs: Options::encoding_only()
@@ -73,30 +74,35 @@ impl SearchOptions {
     }
 
     /// Choose the repairs made before the folds.
+    #[must_use]
     pub const fn repairs(mut self, repairs: Options) -> Self {
         self.repairs = repairs;
         self
     }
 
     /// Make all double quotes one and all single quotes one, or not.
+    #[must_use]
     pub const fn same_quotes(mut self, on: bool) -> Self {
         self.same_quotes = on;
         self
     }
 
     /// Make Thai digits meet Arabic ones, or not.
+    #[must_use]
     pub const fn same_digits(mut self, on: bool) -> Self {
         self.same_digits = on;
         self
     }
 
     /// Make upper and lower case meet, or not.
+    #[must_use]
     pub const fn ignore_case(mut self, on: bool) -> Self {
         self.ignore_case = on;
         self
     }
 
     /// Drop spaces next to mai yamok (ๆ), or not.
+    #[must_use]
     pub const fn ignore_yamok_spaces(mut self, on: bool) -> Self {
         self.ignore_yamok_spaces = on;
         self
@@ -167,11 +173,13 @@ fn key_with_origin(text: &str, o: SearchOptions) -> (Vec<char>, Vec<usize>) {
 /// assert_eq!(search_key("ไปนอน. . ."), search_key("ไปนอน…"));
 /// assert_eq!(search_key("Shin  GODZILLA"), "shin godzilla");
 /// ```
+#[must_use]
 pub fn search_key(text: &str) -> String {
     search_key_with(text, SearchOptions::new())
 }
 
 /// [`search_key`] with your own idea of what counts as the same.
+#[must_use]
 pub fn search_key_with(text: &str, options: SearchOptions) -> String {
     key_with_origin(text, options).0.into_iter().collect()
 }
@@ -191,6 +199,7 @@ pub fn search_key_with(text: &str, options: SearchOptions) -> String {
 /// let found: Vec<&str> = find_all(text, "แม่").into_iter().map(|r| &text[r]).collect();
 /// assert_eq!(found, ["เเม่", "แม่"]);
 /// ```
+#[must_use]
 pub fn find_all(haystack: &str, needle: &str) -> Vec<Range<usize>> {
     find_all_with(haystack, needle, SearchOptions::new())
 }
@@ -204,6 +213,7 @@ pub fn find_all(haystack: &str, needle: &str) -> Vec<Range<usize>> {
 /// let found: Vec<&str> = find_all_with(text, "shin", exact).into_iter().map(|r| &text[r]).collect();
 /// assert_eq!(found, ["shin"]);
 /// ```
+#[must_use]
 pub fn find_all_with(haystack: &str, needle: &str, options: SearchOptions) -> Vec<Range<usize>> {
     let needle_key: Vec<char> = key_with_origin(needle, options).0;
     if needle_key.is_empty() {

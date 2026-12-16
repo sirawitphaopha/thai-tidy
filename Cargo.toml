@@ -1,6 +1,6 @@
 [package]
 name = "thai-tidy"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 rust-version = "1.82"
 description = "Fix Thai typing and encoding mistakes (เเ to แ, misordered tone marks, duplicated marks, decomposed sara am) and optionally tidy style: mai yamok spacing, ellipsis, curly quotes, digits, spaces"
@@ -10,7 +10,7 @@ repository = "https://github.com/sirawitphaopha/thai-tidy"
 homepage = "https://github.com/sirawitphaopha/thai-tidy"
 keywords = ["thai", "normalization", "unicode", "text", "typo"]
 categories = ["text-processing", "internationalization", "no-std"]
-exclude = ["/target", "/demo", "/bindings", "*.proptest-regressions"]
+exclude = ["/target", "/demo", "/bindings", "/justfile", "*.proptest-regressions"]
 
 [dependencies]
 serde = { version = "1", default-features = false, features = ["derive", "alloc"], optional = true }
@@ -25,8 +25,9 @@ serde_json = "1"
 
 [package.metadata.docs.rs]
 all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
 
-# ราวกั้นให้คอมไพเลอร์คุมโค้ดที่ AI เขียน · ห้ามถอด ห้ามลดระดับ ห้ามเติม allow ในไฟล์ใหม่โดยไม่บอกเจ้าของงาน
+# Compiler guardrails: do not remove, weaken, or add #[allow] in new files without review.
 [lints.rust]
 unsafe_code = "forbid"
 

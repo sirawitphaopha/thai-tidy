@@ -97,8 +97,17 @@ pub(crate) fn build_changes(
     piece_start: Option<&[usize]>,
 ) -> Vec<Change> {
     let map = SpanMap::new(text, out, origin, piece_of, piece_start);
-    let mut changes = initial_changes(&map);
-    attach_fixes(&map, &mut changes, fixes);
+    let tag_moved_spans: Vec<(usize, usize)> = if map.piece_of.is_some() {
+        fixes
+            .iter()
+            .filter(|f| f.kind == FixKind::TagMoved)
+            .map(|f| (f.char_index, f.char_index + f.char_len))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut changes = initial_changes(&map, &tag_moved_spans);
+    attach_fixes(&map, &mut changes, fixes, &tag_moved_spans);
     if map.piece_of.is_some() {
         mark_cross_piece_tags(&map, &mut changes);
     }
@@ -106,8 +115,9 @@ pub(crate) fn build_changes(
     changes
 }
 
-fn initial_changes(map: &SpanMap<'_>) -> Vec<Change> {
+fn initial_changes(map: &SpanMap<'_>, tag_moved_spans: &[(usize, usize)]) -> Vec<Change> {
     let n = map.input.len();
+    let tag_group = |k: usize| tag_moved_spans.iter().position(|&(a, b)| k >= a && k < b);
     let mut changes: Vec<Change> = Vec::new();
     let mut k = 0;
     while k < n {
@@ -117,8 +127,13 @@ fn initial_changes(map: &SpanMap<'_>) -> Vec<Change> {
         }
         let first = k;
         let first_piece = map.piece_at(first);
+        let first_tag = tag_group(first);
         let mut replacement = String::new();
-        while k < n && map.changed(k) && (map.piece_of.is_none() || map.piece_at(k) == first_piece) {
+        while k < n
+            && map.changed(k)
+            && (map.piece_of.is_none()
+                || (map.piece_at(k) == first_piece && tag_group(k) == first_tag))
+        {
             replacement.push_str(map.group(k));
             k += 1;
         }
@@ -134,83 +149,116 @@ fn initial_changes(map: &SpanMap<'_>) -> Vec<Change> {
             piece_byte_index: map.piece_offset(first_piece, byte_index),
         });
     }
-    // Text added at the very end belongs to no input character.
-    let tail = map.group(n);
-    if !tail.is_empty() {
-        let idx = n.saturating_sub(1);
-        let byte_index = map.byte_at(idx);
-        let p = map.piece_at(idx);
-        changes.push(Change {
-            char_index: idx,
-            char_len: usize::from(n > 0),
-            byte_index,
-            byte_len: map.text.len() - byte_index,
-            replacement: [map.group(idx), tail].concat(),
-            fixes: Vec::new(),
-            piece: p,
-            piece_byte_index: map.piece_offset(p, byte_index),
-        });
-    }
     changes
 }
 
 /// Hand each repair to the change it overlaps, widening or merging changes so
 /// every repair sits inside its change's span and changes never overlap.
-fn attach_fixes(map: &SpanMap<'_>, changes: &mut Vec<Change>, fixes: Vec<Fix>) {
-    let overlaps = |c: &Change, start: usize, end: usize| {
-        start < c.char_index + c.char_len.max(1) && c.char_index < end
-    };
+fn attach_fixes(
+    map: &SpanMap<'_>,
+    changes: &mut Vec<Change>,
+    fixes: Vec<Fix>,
+    tag_moved_spans: &[(usize, usize)],
+) {
     for f in fixes {
         let f_start = f.char_index;
         let f_end = f.char_index + f.char_len;
-        let mut hit = Vec::new();
-        for (idx, c) in changes.iter().enumerate() {
-            if overlaps(c, f_start, f_end) {
-                hit.push(idx);
-            }
-        }
-        if let Some(&first_idx) = hit.first() {
-            let mut start = f_start;
-            let mut end = f_end;
-            let mut merged_fixes = Vec::new();
-            for &idx in &hit {
-                if let Some(c) = changes.get(idx) {
-                    start = start.min(c.char_index);
-                    end = end.max(c.char_index + c.char_len);
-                    merged_fixes.extend(c.fixes.iter().copied());
+        let cross_piece = map.piece_of.is_some()
+            && f_end > f_start
+            && map.piece_at(f_start) != map.piece_at(f_end - 1);
+        let moves_tag = tag_moved_spans.iter().any(|&(a, b)| f_start < b && a < f_end);
+        if cross_piece && !moves_tag {
+            // Nothing actually moved across pieces: attach a piece-clipped
+            // slice of this repair to each piece's own change without merging
+            // changes across piece boundaries.
+            let mut seg_start = f_start;
+            let mut attached = false;
+            while seg_start < f_end {
+                let p = map.piece_at(seg_start);
+                let mut seg_end = seg_start + 1;
+                while seg_end < f_end && map.piece_at(seg_end) == p {
+                    seg_end += 1;
                 }
+                let has_hit = changes.iter().any(|c| {
+                    c.piece == p && seg_start < c.char_index + c.char_len.max(1) && c.char_index < seg_end
+                });
+                if has_hit {
+                    let byte_index = map.byte_at(seg_start);
+                    let clipped = Fix {
+                        kind: f.kind,
+                        char_index: seg_start,
+                        byte_index,
+                        char_len: seg_end - seg_start,
+                        byte_len: map.byte_at(seg_end) - byte_index,
+                        piece: p,
+                        piece_byte_index: map.piece_offset(p, byte_index),
+                    };
+                    attach_one_fix(map, changes, clipped);
+                    attached = true;
+                }
+                seg_start = seg_end;
             }
-            merged_fixes.push(f);
-            merged_fixes.sort_by_key(|x| x.byte_index);
-            for &idx in hit.iter().skip(1).rev() {
-                changes.remove(idx);
+            if attached {
+                continue;
             }
-            if let Some(c) = changes.get_mut(first_idx) {
-                let byte_index = map.byte_at(start);
-                let p = map.piece_at(start);
-                c.char_index = start;
-                c.char_len = end - start;
-                c.byte_index = byte_index;
-                c.byte_len = map.byte_at(end) - byte_index;
-                c.replacement = map.span_output(start, end);
-                c.fixes = merged_fixes;
-                c.piece = p;
-                c.piece_byte_index = map.piece_offset(p, byte_index);
-            }
-        } else {
-            let end = f.byte_index + f.byte_len;
-            let p = map.piece_at(f.char_index);
-            changes.push(Change {
-                char_index: f.char_index,
-                char_len: f.char_len,
-                byte_index: f.byte_index,
-                byte_len: f.byte_len,
-                replacement: String::from(map.text.get(f.byte_index..end).unwrap_or("")),
-                fixes: alloc::vec![f],
-                piece: p,
-                piece_byte_index: map.piece_offset(p, f.byte_index),
-            });
         }
+        attach_one_fix(map, changes, f);
+    }
+}
+
+fn attach_one_fix(map: &SpanMap<'_>, changes: &mut Vec<Change>, f: Fix) {
+    let overlaps = |c: &Change, start: usize, end: usize| {
+        start < c.char_index + c.char_len.max(1) && c.char_index < end
+    };
+    let f_start = f.char_index;
+    let f_end = f.char_index + f.char_len;
+    let mut hit = Vec::new();
+    for (idx, c) in changes.iter().enumerate() {
+        if overlaps(c, f_start, f_end) {
+            hit.push(idx);
+        }
+    }
+    if let Some(&first_idx) = hit.first() {
+        let mut start = f_start;
+        let mut end = f_end;
+        let mut merged_fixes = Vec::new();
+        for &idx in &hit {
+            if let Some(c) = changes.get(idx) {
+                start = start.min(c.char_index);
+                end = end.max(c.char_index + c.char_len);
+                merged_fixes.extend(c.fixes.iter().copied());
+            }
+        }
+        merged_fixes.push(f);
+        merged_fixes.sort_by_key(|x| x.byte_index);
+        for &idx in hit.iter().skip(1).rev() {
+            changes.remove(idx);
+        }
+        if let Some(c) = changes.get_mut(first_idx) {
+            let byte_index = map.byte_at(start);
+            let p = map.piece_at(start);
+            c.char_index = start;
+            c.char_len = end - start;
+            c.byte_index = byte_index;
+            c.byte_len = map.byte_at(end) - byte_index;
+            c.replacement = map.span_output(start, end);
+            c.fixes = merged_fixes;
+            c.piece = p;
+            c.piece_byte_index = map.piece_offset(p, byte_index);
+        }
+    } else {
+        let end = f.byte_index + f.byte_len;
+        let p = map.piece_at(f.char_index);
+        changes.push(Change {
+            char_index: f.char_index,
+            char_len: f.char_len,
+            byte_index: f.byte_index,
+            byte_len: f.byte_len,
+            replacement: String::from(map.text.get(f.byte_index..end).unwrap_or("")),
+            fixes: alloc::vec![f],
+            piece: p,
+            piece_byte_index: map.piece_offset(p, f.byte_index),
+        });
     }
 }
 

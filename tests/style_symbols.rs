@@ -197,3 +197,49 @@ fn ellipsis_before_clock_time_is_stable_and_a_word_boundary() {
         assert_eq!(twice, once, "second pass not stable for {input:?}");
     }
 }
+
+#[test]
+fn am_pm_with_dots_before_ellipsis_is_idempotent() {
+    let novel = Options::novel();
+    for (input, want) in [
+        ("10:30a.m...", "10:30 a.m…"),
+        ("10:30p.m...", "10:30 p.m…"),
+        ("10:30A.M...", "10:30 A.M…"),
+        ("10:30a.m....", "10:30 a.m…"),
+    ] {
+        let once = with(novel, input);
+        let twice = with(novel, &once);
+        assert_eq!(once, want, "first pass for {input:?}");
+        assert_eq!(twice, once, "second pass not stable for {input:?}");
+    }
+    let spaced = novel.spaced_dots(true);
+    let once = with(spaced, "10:30a.m. . .");
+    let twice = with(spaced, &once);
+    assert_eq!(once, "10:30 a.m…");
+    assert_eq!(twice, once);
+}
+
+#[test]
+fn spaced_dots_before_clock_time_is_idempotent() {
+    let spaced_new = Options::new().spaced_dots(true);
+    for (input, want) in [
+        (". . .10:30PM", "...10:30 PM"),
+        (". . .1PM", "...1 PM"),
+        ("ก. . .10:30PM", "ก...10:30 PM"),
+    ] {
+        let once = with(spaced_new, input);
+        let twice = with(spaced_new, &once);
+        assert_eq!(once, want, "first pass for {input:?}");
+        assert_eq!(twice, once, "second pass not stable for {input:?}");
+    }
+    let spaced_thai = spaced_new.digits(Digits::Thai);
+    for (input, want) in [
+        (". . .10:30 PM", "...10:30 PM"),
+        (". . .10:30PM", "...10:30 PM"),
+    ] {
+        let once = with(spaced_thai, input);
+        let twice = with(spaced_thai, &once);
+        assert_eq!(once, want, "first pass for {input:?}");
+        assert_eq!(twice, once, "second pass not stable for {input:?}");
+    }
+}
