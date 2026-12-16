@@ -72,6 +72,9 @@ jobs:
       - name: Bridge tests
         working-directory: demo
         run: cargo test
+      - name: Install try-it page dependencies
+        working-directory: demo/web
+        run: npm ci
       - name: The page still builds
         run: node demo/build.mjs
 

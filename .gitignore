@@ -1,5 +1,9 @@
 /target
 /demo/target
+/demo/web/node_modules
+/demo/web/dist
+/demo/web/*.tsbuildinfo
+/demo/web/src/wasm-data.ts
 Cargo.lock
 # Private notes live in the private repository only.
 /docs/

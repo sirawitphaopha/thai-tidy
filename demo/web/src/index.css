@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: "Sarabun", "IBM Plex Sans Thai", "Noto Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Synchronized backdrop highlight marks */
+.hl-sure {
+  background-color: rgba(16, 185, 129, 0.22);
+  border-bottom: 2px solid #059669;
+  border-radius: 2px;
+}
+.hl-check {
+  background-color: rgba(245, 158, 11, 0.24);
+  border-bottom: 2px solid #d97706;
+  border-radius: 2px;
+}
+.hl-unfixed {
+  background-color: rgba(244, 63, 94, 0.22);
+  border-bottom: 2px solid #e11d48;
+  border-radius: 2px;
+}
+.hl-active {
+  outline: 2px solid #0f766e;
+  outline-offset: 1px;
+  background-color: rgba(13, 148, 136, 0.28);
+}
+.hl-hit {
+  background-color: rgba(14, 165, 233, 0.22);
+  box-shadow: inset 0 0 0 1.5px #0284c7;
+  border-radius: 2px;
+}
+.hl-hit-active {
+  background-color: rgba(14, 165, 233, 0.45);
+  box-shadow: inset 0 0 0 2px #0369a1;
+  border-radius: 2px;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.65);
+}
+
+
+/* Vertically center Latin capital letters regardless of Thai font ascender metrics */
+.cap-center {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  line-height: 1;
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
+
+/* Fast laser scan sweep overlay for Check button feedback */
+@keyframes tidy-scan {
+  0% {
+    top: -64px;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+.animate-tidy-scan {
+  animation: tidy-scan 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
