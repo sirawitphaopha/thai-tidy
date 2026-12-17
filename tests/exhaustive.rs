@@ -44,7 +44,8 @@ fn every_mark_order_comes_back_in_the_standard_order() {
                 for t in TONE {
                     for s in SILENT {
                         let marks: Vec<char> = [b, a, t, s].into_iter().flatten().collect();
-                        let canonical: String = std::iter::once(c).chain(marks.iter().copied()).collect();
+                        let canonical: String =
+                            std::iter::once(c).chain(marks.iter().copied()).collect();
                         assert!(
                             matches!(normalize_with(&canonical, o), Cow::Borrowed(_)),
                             "standard order changed: {canonical:?}"
@@ -82,7 +83,10 @@ fn every_way_of_typing_sara_am_with_a_tone_mark() {
                 assert_eq!(normalize_with(&typed, o), canonical, "typed {typed:?}");
             }
             // sara am built from nikhahit + sara aa, tone anywhere before sara aa
-            for typed in [[c, t, '\u{0E4D}', '\u{0E32}'], [c, '\u{0E4D}', t, '\u{0E32}']] {
+            for typed in [
+                [c, t, '\u{0E4D}', '\u{0E32}'],
+                [c, '\u{0E4D}', t, '\u{0E32}'],
+            ] {
                 let typed: String = typed.into_iter().collect();
                 assert_eq!(normalize_with(&typed, o), canonical, "typed {typed:?}");
             }
@@ -101,11 +105,20 @@ const CLEAN: &str = "\
 
 #[test]
 fn correct_thai_comes_back_untouched() {
-    for o in [Options::encoding_only(), Options::encoding_only().remove_invisible(true)] {
+    for o in [
+        Options::encoding_only(),
+        Options::encoding_only().remove_invisible(true),
+    ] {
         assert!(matches!(normalize_with(CLEAN, o), Cow::Borrowed(_)));
     }
     // The text has no mai yamok, quotes or dots, so the default set and the
     // novel set must leave it alone too.
-    assert!(matches!(normalize_with(CLEAN, Options::new()), Cow::Borrowed(_)));
-    assert!(matches!(normalize_with(CLEAN, Options::novel()), Cow::Borrowed(_)));
+    assert!(matches!(
+        normalize_with(CLEAN, Options::new()),
+        Cow::Borrowed(_)
+    ));
+    assert!(matches!(
+        normalize_with(CLEAN, Options::novel()),
+        Cow::Borrowed(_)
+    ));
 }

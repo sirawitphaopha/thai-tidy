@@ -97,7 +97,10 @@ fn digits_inside_english_words_are_left_alone() {
         normalize_with("COVID-19 x265 1080p H.264 ตอน 3", thai),
         "COVID-19 x265 1080p H.264 ตอน ๓"
     );
-    assert_eq!(normalize_with("พ.ศ. 2569 เวลา 12:30", thai), "พ.ศ. ๒๕๖๙ เวลา ๑๒:๓๐");
+    assert_eq!(
+        normalize_with("พ.ศ. 2569 เวลา 12:30", thai),
+        "พ.ศ. ๒๕๖๙ เวลา ๑๒:๓๐"
+    );
     stable(thai, "COVID-19 x265 1080p H.264 ตอน 3");
 
     let arabic = Options::new().digits(Digits::Arabic);
@@ -119,7 +122,10 @@ fn times_convert_unless_english_letters_touch_them() {
     // the other way the same: Thai digits joined to English letters stay
     let arabic = Options::new().digits(Digits::Arabic);
     assert_eq!(normalize_with("เวลา ๑๐:๓๐ น.", arabic), "เวลา 10:30 น.");
-    assert_eq!(normalize_with("๑๐:๓๐PM", arabic.space_before_am_pm(false)), "๑๐:๓๐PM");
+    assert_eq!(
+        normalize_with("๑๐:๓๐PM", arabic.space_before_am_pm(false)),
+        "๑๐:๓๐PM"
+    );
 }
 
 // Review problem 5: dialogue that spans two lines of one subtitle event.
@@ -165,7 +171,10 @@ fn orphan_marks_are_reported_but_left_alone() {
         assert_eq!(fixes.len(), 1, "{text:?} {fixes:?}");
         assert_eq!(fixes[0].kind, FixKind::OrphanMark);
         assert_eq!(fixes[0].kind.level(), Level::Unfixed);
-        assert!(matches!(normalize_with(text, Options::encoding_only()), std::borrow::Cow::Borrowed(_)));
+        assert!(matches!(
+            normalize_with(text, Options::encoding_only()),
+            std::borrow::Cow::Borrowed(_)
+        ));
     }
 }
 

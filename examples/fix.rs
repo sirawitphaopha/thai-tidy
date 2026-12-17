@@ -27,7 +27,12 @@ fn main() -> io::Result<()> {
     } else {
         eprintln!("\nแก้ไป {} จุด ({} fixes):", fixes.len(), fixes.len());
         for fix in fixes {
-            eprintln!("  ตำแหน่ง {:>5}  {:?} ({:?})", fix.char_index, fix.kind, fix.kind.level());
+            eprintln!(
+                "  ตำแหน่ง {:>5}  {:?} ({:?})",
+                fix.char_index,
+                fix.kind,
+                fix.kind.level()
+            );
         }
     }
     Ok(())

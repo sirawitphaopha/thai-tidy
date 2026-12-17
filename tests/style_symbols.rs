@@ -11,7 +11,12 @@ fn with(o: Options, text: &str) -> String {
 
 #[test]
 fn spaced_dots_are_off_in_every_preset() {
-    for o in [Options::encoding_only(), Options::new(), Options::novel(), Options::subtitle()] {
+    for o in [
+        Options::encoding_only(),
+        Options::new(),
+        Options::novel(),
+        Options::subtitle(),
+    ] {
         assert!(!o.spaced_dots);
     }
     assert_eq!(with(Options::novel(), "รอก่อน. . ."), "รอก่อน. . .");
@@ -20,9 +25,18 @@ fn spaced_dots_are_off_in_every_preset() {
 #[test]
 fn spaced_dots_become_one_ellipsis_in_the_chosen_style() {
     let text = "รอก่อน. . . แล้วค่อยไป";
-    assert_eq!(with(Options::new().spaced_dots(true), text), "รอก่อน... แล้วค่อยไป");
-    assert_eq!(with(Options::novel().spaced_dots(true), text), "รอก่อน… แล้วค่อยไป");
-    assert_eq!(with(Options::new().spaced_dots(true), "ไป . . . . มา"), "ไป ... มา");
+    assert_eq!(
+        with(Options::new().spaced_dots(true), text),
+        "รอก่อน... แล้วค่อยไป"
+    );
+    assert_eq!(
+        with(Options::novel().spaced_dots(true), text),
+        "รอก่อน… แล้วค่อยไป"
+    );
+    assert_eq!(
+        with(Options::new().spaced_dots(true), "ไป . . . . มา"),
+        "ไป ... มา"
+    );
     let (_, fixes) = normalize_report(text, Options::new().spaced_dots(true));
     assert_eq!(fixes[0].kind, FixKind::Ellipsis);
     assert_eq!((fixes[0].char_index, fixes[0].char_len), (6, 5));
@@ -31,7 +45,13 @@ fn spaced_dots_become_one_ellipsis_in_the_chosen_style() {
 #[test]
 fn spaced_dots_leave_lists_initials_and_pairs_alone() {
     let o = Options::novel().spaced_dots(true).ellipsis(Ellipsis::Keep);
-    for s in ["ข้อ 1. 2. 3. จบ", "Mr. A. B. C. Smith", "จบ. .", "ไป. . ..", "ไป.. . ."] {
+    for s in [
+        "ข้อ 1. 2. 3. จบ",
+        "Mr. A. B. C. Smith",
+        "จบ. .",
+        "ไป. . ..",
+        "ไป.. . .",
+    ] {
         assert_eq!(with(o, s), s, "{s:?}");
     }
 }
@@ -41,11 +61,17 @@ fn spaced_dots_with_wide_gaps_follow_the_space_options() {
     let text = "รอ.  .  .";
     // Gaps of two spaces count only when spaces are being collapsed.
     assert_eq!(with(Options::new().spaced_dots(true), text), text);
-    assert_eq!(with(Options::new().spaced_dots(true).collapse_spaces(true), text), "รอ...");
+    assert_eq!(
+        with(Options::new().spaced_dots(true).collapse_spaces(true), text),
+        "รอ..."
+    );
     // A no-break space counts only when look-alike spaces are made plain.
     let nbsp = "รอ.\u{00A0}.\u{00A0}.";
     assert_eq!(with(Options::new().spaced_dots(true), nbsp), nbsp);
-    assert_eq!(with(Options::new().spaced_dots(true).unify_spaces(true), nbsp), "รอ...");
+    assert_eq!(
+        with(Options::new().spaced_dots(true).unify_spaces(true), nbsp),
+        "รอ..."
+    );
 }
 
 // ---- AM and PM -----------------------------------------------------------------
@@ -68,7 +94,18 @@ fn a_space_goes_between_a_time_and_am_or_pm() {
 #[test]
 fn codes_and_words_that_only_look_like_am_or_pm_are_left_alone() {
     let o = Options::new();
-    for text in ["x265pm", "H.264am", "10pmx", "10amp", "3apple", "COVID-19pm", "10:30PMS", ":30pm", "0Am", "9pM"] {
+    for text in [
+        "x265pm",
+        "H.264am",
+        "10pmx",
+        "10amp",
+        "3apple",
+        "COVID-19pm",
+        "10:30PMS",
+        ":30pm",
+        "0Am",
+        "9pM",
+    ] {
         assert_eq!(with(o, text), text, "{text}");
     }
 }
@@ -81,15 +118,24 @@ fn space_before_am_pm_is_on_in_every_preset_but_encoding_only_and_can_be_turned_
     }
     assert!(!Options::encoding_only().space_before_am_pm);
     assert_eq!(with(Options::encoding_only(), "10PM"), "10PM");
-    assert_eq!(with(Options::novel().space_before_am_pm(false), "10PM"), "10PM");
-    assert_eq!(with(Options::encoding_only().space_before_am_pm(true), "10PM"), "10 PM");
+    assert_eq!(
+        with(Options::novel().space_before_am_pm(false), "10PM"),
+        "10PM"
+    );
+    assert_eq!(
+        with(Options::encoding_only().space_before_am_pm(true), "10PM"),
+        "10 PM"
+    );
 }
 
 #[test]
 fn a_time_before_am_or_pm_keeps_its_digits() {
     let thai = Options::new().digits(Digits::Thai);
     assert_eq!(with(thai, "นัด 10:30 PM นะ"), "นัด 10:30 PM นะ");
-    assert_eq!(with(thai, "นัด 10:30\u{00A0}p.m. นะ"), "นัด 10:30\u{00A0}p.m. นะ");
+    assert_eq!(
+        with(thai, "นัด 10:30\u{00A0}p.m. นะ"),
+        "นัด 10:30\u{00A0}p.m. นะ"
+    );
     assert_eq!(with(thai, "นัด 10:30PM นะ"), "นัด 10:30 PM นะ");
     // a time with no AM or PM after it still converts
     assert_eq!(with(thai, "เวลา 10:30 น."), "เวลา ๑๐:๓๐ น.");

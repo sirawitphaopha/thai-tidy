@@ -72,7 +72,10 @@ pub extern "C" fn find(text_len: usize, needle_len: usize) -> usize {
             .checked_add(needle_len)
             .and_then(|end| b.get(text_len..end))
             .unwrap_or_default();
-        (String::from_utf8_lossy(text).into_owned(), String::from_utf8_lossy(needle).into_owned())
+        (
+            String::from_utf8_lossy(text).into_owned(),
+            String::from_utf8_lossy(needle).into_owned(),
+        )
     });
     let answer = hits(&text, &needle);
     OUTPUT.with(|o| {
@@ -137,7 +140,9 @@ fn hits(text: &str, needle: &str) -> String {
     let mut chars_before = 0;
     let mut counted_to = 0;
     for (n, r) in find_all(text, needle).into_iter().enumerate() {
-        chars_before += text.get(counted_to..r.start).map_or(0, |t| t.chars().count());
+        chars_before += text
+            .get(counted_to..r.start)
+            .map_or(0, |t| t.chars().count());
         let len = text.get(r.clone()).map_or(0, |t| t.chars().count());
         if n > 0 {
             s.push(',');
@@ -160,9 +165,17 @@ fn options(flags: u32) -> Options {
         .unify_spaces(bit(3))
         .collapse_spaces(bit(4))
         .tight_quotes(bit(5))
-        .quote_scope(if bit(6) { QuoteScope::Text } else { QuoteScope::Line })
+        .quote_scope(if bit(6) {
+            QuoteScope::Text
+        } else {
+            QuoteScope::Line
+        })
         .spaced_dots(bit(7))
-        .yamok(if two(8) == 1 { Yamok::Spaced } else { Yamok::Keep })
+        .yamok(if two(8) == 1 {
+            Yamok::Spaced
+        } else {
+            Yamok::Keep
+        })
         .ellipsis(match two(10) {
             1 => Ellipsis::Char,
             2 => Ellipsis::Dots,
@@ -201,7 +214,11 @@ fn answer(text: &str, o: Options) -> String {
             Level::Check => 1,
             _ => 2,
         };
-        let _ = write!(s, "{{\"c\":{},\"n\":{},\"l\":{},\"r\":", c.char_index, c.char_len, level);
+        let _ = write!(
+            s,
+            "{{\"c\":{},\"n\":{},\"l\":{},\"r\":",
+            c.char_index, c.char_len, level
+        );
         push_json_string(&mut s, &c.replacement);
         s.push_str(",\"k\":[");
         for (j, f) in c.fixes.iter().enumerate() {
@@ -241,7 +258,10 @@ mod tests {
     #[test]
     fn answer_is_json_with_changes() {
         let a = answer("เเม่\n\"ไป\"", options(1 | (1 << 8) | (1 << 12)));
-        assert!(a.starts_with("{\"fixed\":\"แม่\\n“ไป”\",\"changes\":["), "{a}");
+        assert!(
+            a.starts_with("{\"fixed\":\"แม่\\n“ไป”\",\"changes\":["),
+            "{a}"
+        );
         assert!(a.contains("\"k\":[\"DoubleSaraE\"]"), "{a}");
     }
 
@@ -267,7 +287,8 @@ mod tests {
         }
         // every valid combination of flags comes back as it went in
         for f in 0..(1u32 << 19) {
-            let valid = (f >> 9) & 1 == 0 && (f >> 10) & 3 != 3 && (f >> 12) & 3 != 3 && (f >> 14) & 3 != 3;
+            let valid =
+                (f >> 9) & 1 == 0 && (f >> 10) & 3 != 3 && (f >> 12) & 3 != 3 && (f >> 14) & 3 != 3;
             if valid {
                 assert_eq!(flags(options(f)), f, "{f:#x}");
             }

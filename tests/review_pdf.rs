@@ -66,7 +66,6 @@ fn pdf_codes_are_reported() {
     assert_eq!(fixes[0].char_index, 1);
 }
 
-
 // ---- v0.5.1: groups of PDF codes -------------------------------------------------
 
 #[test]

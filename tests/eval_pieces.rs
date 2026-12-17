@@ -19,7 +19,9 @@ fn a_syllable_cut_by_a_tag_moves_to_its_consonant() {
     // ข {\b1} ไม้โท {\b0} สระอี : the tone mark was typed before the vowel.
     let (pieces, fixes) = normalize_pieces(&["ข", "\u{0E49}", "\u{0E35}"], Options::new());
     assert_eq!(pieces, ["ข\u{0E35}\u{0E49}", "", ""]);
-    assert!(fixes.iter().any(|f| f.kind == FixKind::TagMoved && f.kind.level() == Level::Check));
+    assert!(fixes
+        .iter()
+        .any(|f| f.kind == FixKind::TagMoved && f.kind.level() == Level::Check));
     assert!(fixes.iter().any(|f| f.kind == FixKind::Reordered));
 }
 
@@ -55,8 +57,16 @@ fn every_repair_says_how_long_it_is() {
     let text = "เเม่ น\u{0E33}\u{0E49}ตา จบ..... \u{0E48}ก";
     let (_, fixes) = normalize_report(text, Options::novel());
     let span = |kind: FixKind| {
-        let f = fixes.iter().find(|f| f.kind == kind).expect("repair missing");
-        assert_eq!(text[f.byte_index..f.byte_index + f.byte_len].chars().count(), f.char_len);
+        let f = fixes
+            .iter()
+            .find(|f| f.kind == kind)
+            .expect("repair missing");
+        assert_eq!(
+            text[f.byte_index..f.byte_index + f.byte_len]
+                .chars()
+                .count(),
+            f.char_len
+        );
         &text[f.byte_index..f.byte_index + f.byte_len]
     };
     assert_eq!(span(FixKind::DoubleSaraE), "เเ");
@@ -69,7 +79,10 @@ fn every_repair_says_how_long_it_is() {
 fn spans_in_pieces_point_into_their_piece() {
     let pieces = ["ข", "\u{0E49}", "\u{0E35}"];
     let (_, fixes) = normalize_pieces(&pieces, Options::new());
-    let f = fixes.iter().find(|f| f.kind == FixKind::Reordered).expect("repair missing");
+    let f = fixes
+        .iter()
+        .find(|f| f.kind == FixKind::Reordered)
+        .expect("repair missing");
     assert_eq!(f.char_len, 3); // the whole syllable, across the cuts
     assert_eq!(f.piece, 0);
 }
@@ -103,7 +116,11 @@ fn triple_repeated_leading_vowel_is_one_report_and_change() {
             .count()
     };
     assert_eq!(count(&first_fixes), 1, "{first_fixes:?}");
-    assert_eq!(count(&first_fixes), count(&second_fixes), "{first_fixes:?} vs {second_fixes:?}");
+    assert_eq!(
+        count(&first_fixes),
+        count(&second_fixes),
+        "{first_fixes:?} vs {second_fixes:?}"
+    );
 }
 
 #[test]
@@ -138,9 +155,16 @@ fn impossible_marks_are_reported_without_changing_text() {
         let (out, fixes) = normalize_report(bad, o);
         assert_eq!(out, bad, "normalize_report changed {bad:?}");
         assert_eq!(fixes.len(), 1, "{bad:?}: {fixes:?}");
-        assert_eq!(fixes[0].kind, FixKind::ImpossibleMarks, "{bad:?}: {fixes:?}");
+        assert_eq!(
+            fixes[0].kind,
+            FixKind::ImpossibleMarks,
+            "{bad:?}: {fixes:?}"
+        );
         assert_eq!(fixes[0].kind.level(), Level::Unfixed);
-        assert_eq!((fixes[0].char_index, fixes[0].char_len), (0, bad.chars().count()));
+        assert_eq!(
+            (fixes[0].char_index, fixes[0].char_len),
+            (0, bad.chars().count())
+        );
 
         // normalize_changes: one Unfixed change proposing no new text
         let (ch_out, changes) = thai_tidy::normalize_changes(bad, o);
@@ -171,12 +195,19 @@ fn impossible_marks_are_reported_without_changing_text() {
         f.kind,
         FixKind::Reordered | FixKind::SaraAmComposed | FixKind::OrphanMarkRemoved
     )));
-    assert!(matches!(normalize_with(&pdf_out, drop_opts), std::borrow::Cow::Borrowed(_)));
+    assert!(matches!(
+        normalize_with(&pdf_out, drop_opts),
+        std::borrow::Cow::Borrowed(_)
+    ));
 
     // Correct Thai words must never trigger ImpossibleMarks.
-    for good in ["ก็", "กิ่ง", "ปู่", "น้ำ", "ที่", "กุ้ง", "ฤๅ", "สิทธิ์", "พฺรหฺม"] {
+    for good in ["ก็", "กิ่ง", "ปู่", "น้ำ", "ที่", "กุ้ง", "ฤๅ", "สิทธิ์", "พฺรหฺม"]
+    {
         let (_, fixes) = normalize_report(good, o);
-        assert!(fixes.iter().all(|f| f.kind != FixKind::ImpossibleMarks), "{good:?}: {fixes:?}");
+        assert!(
+            fixes.iter().all(|f| f.kind != FixKind::ImpossibleMarks),
+            "{good:?}: {fixes:?}"
+        );
     }
 }
 
@@ -192,7 +223,10 @@ fn pieces_changes_apply_one_by_one_and_handle_cross_piece_fixes() {
     assert_eq!(changes[2].piece, 2);
 
     // Applying just change 1 leaves pieces 0 and 2 untouched.
-    assert_eq!(changes[1].apply_to_pieces(&pieces), ["เด็กๆ", "แม่", "ข\u{0E49}\u{0E35}"]);
+    assert_eq!(
+        changes[1].apply_to_pieces(&pieces),
+        ["เด็กๆ", "แม่", "ข\u{0E49}\u{0E35}"]
+    );
 
     // Cross-piece syllable: replacement lands in piece 0, later pieces cleared, TagMoved present.
     let split = ["ข", "\u{0E49}", "\u{0E35}"];
@@ -200,18 +234,36 @@ fn pieces_changes_apply_one_by_one_and_handle_cross_piece_fixes() {
     assert_eq!(fixed_split, ["ข\u{0E35}\u{0E49}", "", ""]);
     assert_eq!(split_changes.len(), 1, "{split_changes:?}");
     assert_eq!(split_changes[0].piece, 0);
-    assert!(split_changes[0].fixes.iter().any(|f| f.kind == FixKind::TagMoved));
-    assert_eq!(split_changes[0].apply_to_pieces(&split), ["ข\u{0E35}\u{0E49}", "", ""]);
+    assert!(split_changes[0]
+        .fixes
+        .iter()
+        .any(|f| f.kind == FixKind::TagMoved));
+    assert_eq!(
+        split_changes[0].apply_to_pieces(&split),
+        ["ข\u{0E35}\u{0E49}", "", ""]
+    );
 }
 
 #[test]
 fn pieces_changes_preserve_tags_when_nothing_moved_across_pieces() {
     let cases: &[(&[&str], Options, &[&str])] = &[
-        (&["ขนม", "ฯ", "ลฯ", "มากมาย"], Options::new().paiyan_spacing(true), &["ขนม", " ฯ", "ลฯ ", "มากมาย"]),
+        (
+            &["ขนม", "ฯ", "ลฯ", "มากมาย"],
+            Options::new().paiyan_spacing(true),
+            &["ขนม", " ฯ", "ลฯ ", "มากมาย"],
+        ),
         (&["10:30", "P", "M"], Options::new(), &["10:30", " P", "M"]),
-        (&["กรุงเทพ", " ", "ฯ"], Options::new().paiyan_spacing(true), &["กรุงเทพ", "", "ฯ"]),
+        (
+            &["กรุงเทพ", " ", "ฯ"],
+            Options::new().paiyan_spacing(true),
+            &["กรุงเทพ", "", "ฯ"],
+        ),
         (&["ไป", " ", " "], Options::subtitle(), &["ไป", "", ""]),
-        (&["ก", "\u{0E34}", "\u{0E39}"], Options::encoding_only(), &["ก", "\u{0E34}", "\u{0E39}"]),
+        (
+            &["ก", "\u{0E34}", "\u{0E39}"],
+            Options::encoding_only(),
+            &["ก", "\u{0E34}", "\u{0E39}"],
+        ),
     ];
     for &(pieces, opts, want) in cases {
         let (fixed, changes) = thai_tidy::normalize_pieces_changes(pieces, opts);
@@ -226,6 +278,9 @@ fn pieces_changes_preserve_tags_when_nothing_moved_across_pieces() {
         for c in changes.iter().rev() {
             rebuilt = c.apply_to_pieces(&rebuilt);
         }
-        assert_eq!(rebuilt, want, "apply_to_pieces mismatch for {pieces:?}: {changes:?}");
+        assert_eq!(
+            rebuilt, want,
+            "apply_to_pieces mismatch for {pieces:?}: {changes:?}"
+        );
     }
 }

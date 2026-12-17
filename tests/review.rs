@@ -94,7 +94,6 @@ fn nikhahit_after_sara_am_is_dropped() {
     assert_eq!(normalize("ก\u{0E33}\u{0E4D}"), "ก\u{0E33}");
 }
 
-
 // ---- Byte positions -------------------------------------------------------------
 
 #[test]

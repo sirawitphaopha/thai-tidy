@@ -74,7 +74,11 @@ fn corrupt(line: &str, rng: &mut Rng, count: &mut Count) -> String {
         }
         if is_consonant(c) {
             out.push(c);
-            let mut marks: Vec<char> = chars[i + 1..].iter().copied().take_while(|&m| is_mark(m)).collect();
+            let mut marks: Vec<char> = chars[i + 1..]
+                .iter()
+                .copied()
+                .take_while(|&m| is_mark(m))
+                .collect();
             i += 1 + marks.len();
             if marks.len() >= 2 && rng.chance(50) {
                 marks.reverse();
@@ -139,7 +143,10 @@ fn round_trip(text: &str, rounds: u64) -> (usize, usize, Count) {
             assert_eq!(fixed, line, "line {n} round {round}: broken {broken:?}");
             // Every repair of these breaks is certain: nothing to check by hand.
             let (_, fixes) = normalize_report(&broken, repair());
-            assert!(fixes.iter().all(|f| f.kind.level() == Level::Sure), "line {n} round {round}: {fixes:?}");
+            assert!(
+                fixes.iter().all(|f| f.kind.level() == Level::Sure),
+                "line {n} round {round}: {fixes:?}"
+            );
         }
     }
     (lines, unclean, count)
@@ -168,12 +175,21 @@ fn everyday_sentences_broken_on_purpose_come_back_exactly() {
 
 #[test]
 fn clean_texts_come_back_untouched_with_every_preset() {
-    for o in [Options::encoding_only(), Options::new(), Options::novel(), Options::subtitle()] {
+    for o in [
+        Options::encoding_only(),
+        Options::new(),
+        Options::novel(),
+        Options::subtitle(),
+    ] {
         for text in [NIRAT, MODERN] {
             for line in text.lines() {
                 // Style presets may change spacing or punctuation, never the letters.
                 let fixed = normalize_with(line, o);
-                let letters = |s: &str| s.chars().filter(|c| ('\u{0E01}'..='\u{0E4E}').contains(c)).collect::<String>();
+                let letters = |s: &str| {
+                    s.chars()
+                        .filter(|c| ('\u{0E01}'..='\u{0E4E}').contains(c))
+                        .collect::<String>()
+                };
                 assert_eq!(letters(&fixed), letters(line), "{line:?} with {o:?}");
             }
         }
@@ -187,7 +203,9 @@ fn corpus_texts_have_no_impossible_marks() {
         for line in text.lines() {
             let (_, fixes) = normalize_report(line, o);
             assert!(
-                fixes.iter().all(|f| f.kind != thai_tidy::FixKind::ImpossibleMarks),
+                fixes
+                    .iter()
+                    .all(|f| f.kind != thai_tidy::FixKind::ImpossibleMarks),
                 "{line:?}: {fixes:?}"
             );
         }

@@ -138,7 +138,10 @@ fn key_with_origin(text: &str, o: SearchOptions) -> (Vec<char>, Vec<usize>) {
     let mut from = Vec::with_capacity(all.len());
     for (k, &(c, src)) in all.iter().enumerate() {
         if o.ignore_yamok_spaces && c == ' ' {
-            let next_is_yamok = all.get(k + 1..).and_then(|rest| rest.iter().find(|&&(n, _)| n != ' ')).is_some_and(|&(n, _)| n == YAMOK);
+            let next_is_yamok = all
+                .get(k + 1..)
+                .and_then(|rest| rest.iter().find(|&&(n, _)| n != ' '))
+                .is_some_and(|&(n, _)| n == YAMOK);
             if chars.last() == Some(&YAMOK) || next_is_yamok {
                 continue;
             }
@@ -233,13 +236,17 @@ pub fn find_all_with(haystack: &str, needle: &str, options: SearchOptions) -> Ve
         }
     }
     let folded = |k: usize| {
-        typed.get(k).is_some_and(|&(_, c)| !c.is_whitespace() && !is_invisible(c))
+        typed
+            .get(k)
+            .is_some_and(|&(_, c)| !c.is_whitespace() && !is_invisible(c))
             && has_own.get(k) == Some(&false)
     };
     // Invisible characters, and spaces that gave no key character, are
     // crossed only on the way to a folded character.
     let crossable = |k: usize| {
-        typed.get(k).is_some_and(|&(_, c)| is_invisible(c) || (c.is_whitespace() && has_own.get(k) == Some(&false)))
+        typed.get(k).is_some_and(|&(_, c)| {
+            is_invisible(c) || (c.is_whitespace() && has_own.get(k) == Some(&false))
+        })
     };
 
     let mut found: Vec<Range<usize>> = Vec::new();
@@ -254,7 +261,11 @@ pub fn find_all_with(haystack: &str, needle: &str, options: SearchOptions) -> Ve
         // The match covers every typed character its key characters came
         // from, plus the folded ones after it.
         let first = from.get(i).copied().unwrap_or(0);
-        let last = from.get(i..end).and_then(|s| s.iter().max()).copied().unwrap_or(first);
+        let last = from
+            .get(i..end)
+            .and_then(|s| s.iter().max())
+            .copied()
+            .unwrap_or(first);
         let mut stop = (last + 1).min(char_count);
         let mut j = stop;
         while folded(j) || crossable(j) {

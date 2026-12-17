@@ -9,12 +9,14 @@ jobs := env("CARGO_BUILD_JOBS", "1")
 default:
     @just --list
 
-# Run the full local verification suite (clippy, crate tests, demo, and npm).
-check: clippy test demo-test demo-check npm-test
+# Run the full local verification suite (fmt, clippy, crate tests, demo, and npm).
+check: fmt-check clippy test demo-test demo-check npm-test
 
-# Check Rust formatting without modifying files (opt-in, not part of `just check` yet).
+# Check Rust formatting across crate, demo, and npm without modifying files.
 fmt-check:
     cargo fmt --check
+    cargo fmt --manifest-path demo/Cargo.toml --check
+    cargo fmt --manifest-path bindings/npm/Cargo.toml --check
 
 # Lint the crate, demo bridge, and npm bridge with warnings denied.
 clippy:

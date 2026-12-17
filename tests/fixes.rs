@@ -234,7 +234,6 @@ fn normalizing_twice_changes_nothing_more() {
     }
 }
 
-
 #[test]
 fn report_positions_are_character_indexes() {
     // "AB " is 3 characters; the fix starts at index 3.

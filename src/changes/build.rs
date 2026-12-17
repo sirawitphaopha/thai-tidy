@@ -70,12 +70,20 @@ impl<'a> SpanMap<'a> {
 
     fn group(&self, k: usize) -> &str {
         let a = self.group_start.get(k).copied().unwrap_or(self.out.len());
-        let b = self.group_start.get(k + 1).copied().unwrap_or(self.out.len());
+        let b = self
+            .group_start
+            .get(k + 1)
+            .copied()
+            .unwrap_or(self.out.len());
         self.out.get(a..b).unwrap_or("")
     }
 
     fn span_output(&self, start: usize, end: usize) -> String {
-        let a = self.group_start.get(start).copied().unwrap_or(self.out.len());
+        let a = self
+            .group_start
+            .get(start)
+            .copied()
+            .unwrap_or(self.out.len());
         let b = self.group_start.get(end).copied().unwrap_or(self.out.len());
         String::from(self.out.get(a..b).unwrap_or(""))
     }
@@ -166,7 +174,9 @@ fn attach_fixes(
         let cross_piece = map.piece_of.is_some()
             && f_end > f_start
             && map.piece_at(f_start) != map.piece_at(f_end - 1);
-        let moves_tag = tag_moved_spans.iter().any(|&(a, b)| f_start < b && a < f_end);
+        let moves_tag = tag_moved_spans
+            .iter()
+            .any(|&(a, b)| f_start < b && a < f_end);
         if cross_piece && !moves_tag {
             // Nothing actually moved across pieces: attach a piece-clipped
             // slice of this repair to each piece's own change without merging
@@ -180,7 +190,9 @@ fn attach_fixes(
                     seg_end += 1;
                 }
                 let has_hit = changes.iter().any(|c| {
-                    c.piece == p && seg_start < c.char_index + c.char_len.max(1) && c.char_index < seg_end
+                    c.piece == p
+                        && seg_start < c.char_index + c.char_len.max(1)
+                        && c.char_index < seg_end
                 });
                 if has_hit {
                     let byte_index = map.byte_at(seg_start);

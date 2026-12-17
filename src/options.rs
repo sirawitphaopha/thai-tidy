@@ -91,7 +91,9 @@ impl Options {
     /// style choice is off.
     #[must_use]
     pub const fn new() -> Self {
-        Self::encoding_only().yamok(Yamok::Spaced).space_before_am_pm(true)
+        Self::encoding_only()
+            .yamok(Yamok::Spaced)
+            .space_before_am_pm(true)
     }
 
     /// Encoding fixes only (old PDF codes included). Every style choice is

@@ -174,9 +174,8 @@ pub(crate) fn rebuild_cluster(rest: &[char], out: &mut String) -> ClusterResult 
         slots[Slot::Below as usize].is_some() || slots[Slot::Phinthu as usize].is_some();
     let maitaikhu_with_tone =
         slots[Slot::Above as usize] == Some('\u{0E47}') && slots[Slot::Tone as usize].is_some();
-    res.impossible = (has_above && has_below)
-        || (has_am && (has_above || has_below))
-        || maitaikhu_with_tone;
+    res.impossible =
+        (has_above && has_below) || (has_am && (has_above || has_below)) || maitaikhu_with_tone;
 
     if res.impossible {
         // Leave impossible mark sets exactly as typed so the user sees the

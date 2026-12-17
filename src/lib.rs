@@ -104,7 +104,6 @@
 //! told apart from an opening single quote, and is treated as one only when
 //! another single quote follows on the line (otherwise it is left as typed).
 
-
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]

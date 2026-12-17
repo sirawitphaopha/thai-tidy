@@ -20,7 +20,10 @@ pub(super) fn trailing_space(st: &mut State<'_>, c: char) -> bool {
         .iter()
         .take_while(|&&ch| ch == ' ' || ch == '\t' || is_odd_space(ch))
         .count();
-    let ends_line = st.chars.get(st.i + run).is_none_or(|&next| is_line_break(next));
+    let ends_line = st
+        .chars
+        .get(st.i + run)
+        .is_none_or(|&next| is_line_break(next));
     if !ends_line {
         return false;
     }
@@ -79,7 +82,13 @@ pub(super) fn yamok(st: &mut State<'_>, c: char) -> bool {
     }
     let next_closes = next_closes_phrase(st, 1);
     let from = st.here();
-    if push_yamok(&mut st.out, next_closes, st.o.yamok, st.open_quote_end, from) {
+    if push_yamok(
+        &mut st.out,
+        next_closes,
+        st.o.yamok,
+        st.open_quote_end,
+        from,
+    ) {
         // The report covers the spaces before ๆ too, which may have gone.
         st.fix_range(FixKind::YamokSpacing, st.i - st.spaces_before(), st.i);
     }
@@ -106,7 +115,10 @@ pub(super) fn paiyan(st: &mut State<'_>, c: char) -> bool {
     // after (unless at phrase end).
     if st.peek(1) == Some('ล') && st.peek(2) == Some(PAIYAN) {
         let mut changed = false;
-        let has_space_before = st.out.last().is_some_and(|ch| ch == ' ' || is_odd_space(ch));
+        let has_space_before = st
+            .out
+            .last()
+            .is_some_and(|ch| ch == ' ' || is_odd_space(ch));
         let at_open = st.out.len == 0
             || st.out.last().is_some_and(opens_phrase)
             || st.open_quote_end == Some(st.out.len);
@@ -135,7 +147,11 @@ pub(super) fn paiyan(st: &mut State<'_>, c: char) -> bool {
     // Standalone ฯ: attaches to the preceding word (spaces before removed)
     // and gets a space after when followed by a word.
     let mut removed: Vec<(char, usize)> = Vec::new();
-    while st.out.last().is_some_and(|ch| ch == ' ' || is_odd_space(ch)) {
+    while st
+        .out
+        .last()
+        .is_some_and(|ch| ch == ' ' || is_odd_space(ch))
+    {
         if let Some(x) = st.out.pop() {
             removed.push(x);
         }
@@ -189,9 +205,8 @@ fn push_yamok(
         }
     }
     removed.reverse();
-    let at_open = out.len == 0
-        || out.last().is_some_and(opens_phrase)
-        || open_quote_end == Some(out.len);
+    let at_open =
+        out.len == 0 || out.last().is_some_and(opens_phrase) || open_quote_end == Some(out.len);
 
     match style {
         Yamok::Spaced => {

@@ -87,7 +87,10 @@ pub(super) fn orphan_marks(st: &mut State<'_>, c: char) -> bool {
     if !(is_mark(c) || c == SARA_AM) {
         return false;
     }
-    let run = st.chars[st.i..].iter().take_while(|&&m| is_mark(m) || m == SARA_AM).count();
+    let run = st.chars[st.i..]
+        .iter()
+        .take_while(|&&m| is_mark(m) || m == SARA_AM)
+        .count();
     st.fix_range(FixKind::OrphanMark, st.i, st.i + run - 1);
     for _ in 0..run {
         if let Some(m) = st.peek(0) {

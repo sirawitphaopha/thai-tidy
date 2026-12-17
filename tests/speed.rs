@@ -17,10 +17,16 @@ fn long_text(bytes: usize, line: &str) -> String {
 #[ignore]
 fn three_megabytes() {
     let clean = long_text(3_000_000, "แม่น้ำเจ้าพระยาไหลผ่านกรุงเทพมหานคร ศักดิ์สิทธิ์ ฤๅษี ปู่ ขี้\n");
-    let dirty = long_text(3_000_000, "เเม่น\u{0E33}\u{0E49}ไหล \"ไปๆ มาๆ...\" จอ 24\" ราคา 100 บาท\n");
+    let dirty = long_text(
+        3_000_000,
+        "เเม่น\u{0E33}\u{0E49}ไหล \"ไปๆ มาๆ...\" จอ 24\" ราคา 100 บาท\n",
+    );
 
     let t = Instant::now();
-    assert!(matches!(normalize_with(&clean, Options::novel()), std::borrow::Cow::Borrowed(_)));
+    assert!(matches!(
+        normalize_with(&clean, Options::novel()),
+        std::borrow::Cow::Borrowed(_)
+    ));
     let clean_ms = t.elapsed().as_millis();
 
     let t = Instant::now();

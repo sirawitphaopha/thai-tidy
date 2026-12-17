@@ -104,7 +104,6 @@ fn tight_quotes_leaves_apostrophes_alone() {
     assert_eq!(with(o, "don't stop"), "don't stop");
 }
 
-
 // ---- Quotes with no partner ------------------------------------------------------
 
 #[test]
@@ -117,7 +116,10 @@ fn a_quote_with_no_partner_in_reach_is_left_as_typed() {
     assert!(fixes.iter().all(|f| f.kind != FixKind::Quote), "{fixes:?}");
     // with the whole text as the reach, the two pair up
     let across = novel.quote_scope(thai_tidy::QuoteScope::Text);
-    assert_eq!(with(across, text), "\u{201C}ไปกัน\n" .to_owned() + "เร็วเข้า\u{201D}");
+    assert_eq!(
+        with(across, text),
+        "\u{201C}ไปกัน\n".to_owned() + "เร็วเข้า\u{201D}"
+    );
     // a pair on the line is still turned, a third mark with no partner is not
     assert_eq!(with(novel, "\"ก\" และ \"ข"), "\u{201C}ก\u{201D} และ \"ข");
     // single quotes the same; an apostrophe ahead is no partner
@@ -135,12 +137,18 @@ fn tight_quotes_report_covers_only_removed_spaces() {
     assert_eq!(out, "\"ไป\u{00A0}\"");
     assert_eq!(fixes.len(), 1, "{fixes:?}");
     assert_eq!(fixes[0].kind, FixKind::QuoteSpacing);
-    assert_eq!(&close_in[fixes[0].byte_index..fixes[0].byte_index + fixes[0].byte_len], " \"");
+    assert_eq!(
+        &close_in[fixes[0].byte_index..fixes[0].byte_index + fixes[0].byte_len],
+        " \""
+    );
 
     let open_in = "\" \u{00A0}ไป\"";
     let (out, fixes) = normalize_report(open_in, o);
     assert_eq!(out, "\"\u{00A0}ไป\"");
     assert_eq!(fixes.len(), 1, "{fixes:?}");
     assert_eq!(fixes[0].kind, FixKind::QuoteSpacing);
-    assert_eq!(&open_in[fixes[0].byte_index..fixes[0].byte_index + fixes[0].byte_len], " ");
+    assert_eq!(
+        &open_in[fixes[0].byte_index..fixes[0].byte_index + fixes[0].byte_len],
+        " "
+    );
 }

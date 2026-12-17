@@ -49,16 +49,30 @@ fn trim_trailing_spaces_in_subtitle_preset() {
     let input = "ไป  \t\nมา ";
     let (out, fixes) = normalize_report(input, sub);
     assert_eq!(out, "ไป\nมา");
-    let ts: Vec<&thai_tidy::Fix> = fixes.iter().filter(|f| f.kind == FixKind::TrailingSpace).collect();
+    let ts: Vec<&thai_tidy::Fix> = fixes
+        .iter()
+        .filter(|f| f.kind == FixKind::TrailingSpace)
+        .collect();
     assert_eq!(ts.len(), 2, "{fixes:?}");
     assert_eq!(ts[0].kind.level(), thai_tidy::Level::Sure);
-    assert_eq!(&input[ts[0].byte_index..ts[0].byte_index + ts[0].byte_len], "  \t");
-    assert_eq!(&input[ts[1].byte_index..ts[1].byte_index + ts[1].byte_len], " ");
+    assert_eq!(
+        &input[ts[0].byte_index..ts[0].byte_index + ts[0].byte_len],
+        "  \t"
+    );
+    assert_eq!(
+        &input[ts[1].byte_index..ts[1].byte_index + ts[1].byte_len],
+        " "
+    );
 }
 
 #[test]
 fn trim_trailing_spaces_toggles_on_every_preset_and_respects_pieces() {
-    for base in [Options::encoding_only(), Options::new(), Options::novel(), Options::subtitle()] {
+    for base in [
+        Options::encoding_only(),
+        Options::new(),
+        Options::novel(),
+        Options::subtitle(),
+    ] {
         assert_eq!(with(base.trim_trailing_spaces(true), "ไป  \n"), "ไป\n");
         assert_eq!(with(base.trim_trailing_spaces(false), "ไป \n"), "ไป \n");
     }
@@ -74,7 +88,12 @@ fn trim_trailing_spaces_toggles_on_every_preset_and_respects_pieces() {
 
 #[test]
 fn paiyan_spacing_rules() {
-    for base in [Options::encoding_only(), Options::new(), Options::novel(), Options::subtitle()] {
+    for base in [
+        Options::encoding_only(),
+        Options::new(),
+        Options::novel(),
+        Options::subtitle(),
+    ] {
         assert!(!base.paiyan_spacing);
     }
     let o = Options::new().paiyan_spacing(true);
@@ -96,13 +115,17 @@ fn paiyan_spacing_rules() {
     assert_eq!(with(o, "(กรุงเทพฯ)"), "(กรุงเทพฯ)");
 
     // ฯพณฯ is never touched
-    for untouched in ["ฯพณฯ", "ฯพณฯ นายกรัฐมนตรี", "ถึง ฯพณฯ ท่าน", "ฯพณฯท่าน"] {
+    for untouched in ["ฯพณฯ", "ฯพณฯ นายกรัฐมนตรี", "ถึง ฯพณฯ ท่าน", "ฯพณฯท่าน"]
+    {
         assert_eq!(with(o, untouched), untouched, "{untouched}");
     }
 
     // multiple spaces around ฯลฯ collapse only when collapse_spaces is on
     assert_eq!(with(o, "ขนม  ฯลฯ  มากมาย"), "ขนม  ฯลฯ  มากมาย");
-    assert_eq!(with(o.collapse_spaces(true), "ขนม  ฯลฯ  มากมาย"), "ขนม ฯลฯ มากมาย");
+    assert_eq!(
+        with(o.collapse_spaces(true), "ขนม  ฯลฯ  มากมาย"),
+        "ขนม ฯลฯ มากมาย"
+    );
 
     // report kind and level
     let (out, fixes) = normalize_report("ขนมฯลฯมากมาย", o);
@@ -114,8 +137,19 @@ fn paiyan_spacing_rules() {
 
 #[test]
 fn paiyan_spacing_toggles_on_every_preset() {
-    for base in [Options::encoding_only(), Options::new(), Options::novel(), Options::subtitle()] {
-        assert_eq!(with(base.paiyan_spacing(true), "ขนมฯลฯมากมาย"), "ขนม ฯลฯ มากมาย");
-        assert_eq!(with(base.paiyan_spacing(false), "ขนมฯลฯมากมาย"), "ขนมฯลฯมากมาย");
+    for base in [
+        Options::encoding_only(),
+        Options::new(),
+        Options::novel(),
+        Options::subtitle(),
+    ] {
+        assert_eq!(
+            with(base.paiyan_spacing(true), "ขนมฯลฯมากมาย"),
+            "ขนม ฯลฯ มากมาย"
+        );
+        assert_eq!(
+            with(base.paiyan_spacing(false), "ขนมฯลฯมากมาย"),
+            "ขนมฯลฯมากมาย"
+        );
     }
 }

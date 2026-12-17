@@ -1,10 +1,16 @@
 //! Search keys and finding text by them.
 
 use proptest::prelude::*;
-use thai_tidy::{find_all, find_all_with, normalize_with, search_key, search_key_with, Ellipsis, Options, SearchOptions};
+use thai_tidy::{
+    find_all, find_all_with, normalize_with, search_key, search_key_with, Ellipsis, Options,
+    SearchOptions,
+};
 
 fn found<'a>(text: &'a str, needle: &str) -> Vec<&'a str> {
-    find_all(text, needle).into_iter().map(|r| &text[r]).collect()
+    find_all(text, needle)
+        .into_iter()
+        .map(|r| &text[r])
+        .collect()
 }
 
 // ---- search_key ----------------------------------------------------------------
@@ -12,16 +18,16 @@ fn found<'a>(text: &'a str, needle: &str) -> Vec<&'a str> {
 #[test]
 fn texts_that_look_the_same_get_the_same_key() {
     let pairs = [
-        ("เเม่", "แม่"),                                     // two sara e for sara ae
-        ("น\u{0E33}\u{0E49}", "น\u{0E49}\u{0E33}"),          // sara am typed before mai tho
-        ("ก\u{0E48}\u{0E34}", "ก\u{0E34}\u{0E48}"),          // tone mark before the vowel
-        ("ท\u{0E4D}\u{0E32}งาน", "ทำงาน"),                   // nikhahit + sara aa
-        ("แม่\u{200B}น้ำ", "แม่น้ำ"),                        // zero width space
-        ("ชื่อ\u{00A0}  เรื่อง", "ชื่อ เรื่อง"),             // no-break and repeated spaces
-        ("ตอนที่ ๑๒", "ตอนที่ 12"),                          // Thai digits
-        ("“ไป”", "\"ไป\""),                                  // curly quotes
-        ("รอก่อน…", "รอก่อน..."),                            // ellipsis
-        ("Shin GODZILLA", "shin godzilla"),                  // case
+        ("เเม่", "แม่"),                              // two sara e for sara ae
+        ("น\u{0E33}\u{0E49}", "น\u{0E49}\u{0E33}"), // sara am typed before mai tho
+        ("ก\u{0E48}\u{0E34}", "ก\u{0E34}\u{0E48}"), // tone mark before the vowel
+        ("ท\u{0E4D}\u{0E32}งาน", "ทำงาน"),          // nikhahit + sara aa
+        ("แม่\u{200B}น้ำ", "แม่น้ำ"),                   // zero width space
+        ("ชื่อ\u{00A0}  เรื่อง", "ชื่อ เรื่อง"),            // no-break and repeated spaces
+        ("ตอนที่ ๑๒", "ตอนที่ 12"),                     // Thai digits
+        ("“ไป”", "\"ไป\""),                         // curly quotes
+        ("รอก่อน…", "รอก่อน..."),                     // ellipsis
+        ("Shin GODZILLA", "shin godzilla"),         // case
     ];
     for (a, b) in pairs {
         assert_eq!(search_key(a), search_key(b), "{a:?} vs {b:?}");
@@ -132,13 +138,29 @@ fn every_fold_can_be_turned_off() {
         ("Shin", "shin", all.ignore_case(false)),
         ("\u{201C}ไป\u{201D}", "\"ไป\"", all.same_quotes(false)),
         ("เด็กๆ", "เด็ก ๆ", all.ignore_yamok_spaces(false)),
-        ("ไปนอน. . .", "ไปนอน...", all.repairs(all.repairs.spaced_dots(false))),
-        ("ไปนอน…", "ไปนอน...", all.repairs(all.repairs.ellipsis(Ellipsis::Keep))),
-        ("แม่", "แม่\u{200B}", all.repairs(all.repairs.remove_invisible(false))),
+        (
+            "ไปนอน. . .",
+            "ไปนอน...",
+            all.repairs(all.repairs.spaced_dots(false)),
+        ),
+        (
+            "ไปนอน…",
+            "ไปนอน...",
+            all.repairs(all.repairs.ellipsis(Ellipsis::Keep)),
+        ),
+        (
+            "แม่",
+            "แม่\u{200B}",
+            all.repairs(all.repairs.remove_invisible(false)),
+        ),
     ];
     for (a, b, off) in pairs {
         assert_eq!(search_key(a), search_key(b), "{a:?} {b:?} meet by default");
-        assert_ne!(search_key_with(a, off), search_key_with(b, off), "{a:?} {b:?} stay apart");
+        assert_ne!(
+            search_key_with(a, off),
+            search_key_with(b, off),
+            "{a:?} {b:?} stay apart"
+        );
         assert!(find_all_with(a, b, off).is_empty() || a == b, "{a:?} {b:?}");
     }
 }
@@ -146,15 +168,18 @@ fn every_fold_can_be_turned_off() {
 #[test]
 fn search_options_default_is_new() {
     assert_eq!(SearchOptions::default(), SearchOptions::new());
-    assert_eq!(search_key_with("เเม่ ๑", SearchOptions::new()), search_key("เเม่ ๑"));
+    assert_eq!(
+        search_key_with("เเม่ ๑", SearchOptions::new()),
+        search_key("เเม่ ๑")
+    );
 }
 
 // ---- randomised ------------------------------------------------------------------
 
 const POOL: &[char] = &[
-    'ก', 'น', 'ม', 'อ', 'เ', 'แ', 'า', 'ำ', '\u{0E34}', '\u{0E35}', '\u{0E38}', '\u{0E48}', '\u{0E49}',
-    '\u{0E4D}', 'ๆ', '๑', '1', 'a', 'B', ' ', ' ', '\u{00A0}', '\u{200B}', '"', '\u{201C}', '.', '…',
-    '\u{F70A}', '\u{F88B}',
+    'ก', 'น', 'ม', 'อ', 'เ', 'แ', 'า', 'ำ', '\u{0E34}', '\u{0E35}', '\u{0E38}', '\u{0E48}',
+    '\u{0E49}', '\u{0E4D}', 'ๆ', '๑', '1', 'a', 'B', ' ', ' ', '\u{00A0}', '\u{200B}', '"',
+    '\u{201C}', '.', '…', '\u{F70A}', '\u{F88B}',
 ];
 
 fn is_pdf_code(c: char) -> bool {
@@ -165,7 +190,8 @@ fn is_pdf_code(c: char) -> bool {
 /// as one run there.
 fn has_spaced_dot(s: &str) -> bool {
     let v: Vec<char> = s.chars().collect();
-    v.windows(2).any(|w| (w[0] == '.' && w[1].is_whitespace()) || (w[0].is_whitespace() && w[1] == '.'))
+    v.windows(2)
+        .any(|w| (w[0] == '.' && w[1].is_whitespace()) || (w[0].is_whitespace() && w[1] == '.'))
 }
 
 /// The option sets the randomised tests run with: the default, everything
@@ -174,13 +200,17 @@ fn option_sets() -> [SearchOptions; 3] {
     let all = SearchOptions::new();
     [
         all,
-        all.same_quotes(false).same_digits(false).ignore_case(false).ignore_yamok_spaces(false),
+        all.same_quotes(false)
+            .same_digits(false)
+            .ignore_case(false)
+            .ignore_yamok_spaces(false),
         all.repairs(Options::encoding_only()),
     ]
 }
 
 fn text(max: usize) -> impl Strategy<Value = String> {
-    proptest::collection::vec(proptest::sample::select(POOL), 0..max).prop_map(|v| v.into_iter().collect())
+    proptest::collection::vec(proptest::sample::select(POOL), 0..max)
+        .prop_map(|v| v.into_iter().collect())
 }
 
 proptest! {

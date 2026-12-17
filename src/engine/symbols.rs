@@ -1,7 +1,10 @@
 //! Ellipsis, digits, and the space before AM or PM.
 
 use super::State;
-use crate::glyphs::{am_pm_after_time, arabic_digit_to_thai, in_latin_word, is_odd_space, thai_digit_to_arabic, ELLIPSIS};
+use crate::glyphs::{
+    am_pm_after_time, arabic_digit_to_thai, in_latin_word, is_odd_space, thai_digit_to_arabic,
+    ELLIPSIS,
+};
 use crate::report::FixKind;
 use crate::style::{Digits, Ellipsis};
 
@@ -47,7 +50,10 @@ fn spaced_dots(st: &mut State<'_>) -> bool {
     let mut k = st.i + 1;
     let mut last = st.i;
     loop {
-        let gap = st.chars[k.min(st.chars.len())..].iter().take_while(|&&c| gap_char(c)).count();
+        let gap = st.chars[k.min(st.chars.len())..]
+            .iter()
+            .take_while(|&&c| gap_char(c))
+            .count();
         let gap_ok = gap == 1 || (gap > 1 && st.o.collapse_spaces);
         if !gap_ok || st.chars.get(k + gap) != Some(&'.') {
             break;

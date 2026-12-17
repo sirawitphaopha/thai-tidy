@@ -101,9 +101,17 @@ These mistakes look identical to the correct text but are stored differently. Te
 | Sara am (ำ) before the tone mark | `น` `ำ` `้` | `น` `้` `ำ` |
 | Sara am (ำ) built from nikhahit (ํ) and sara aa (า) | `น` `้` `ํ` `า` | `น` `้` `ำ` |
 | The same mark typed twice | `ก` `่` `่` | `ก` `่` |
-| Two different tone marks on one consonant | `ก` `่` `้` | `ก` `้` (the last one wins, reported as a guess) |
+| Two different tone marks or upper vowels on one consonant | `ก` `่` `้` / `ก` `ิ` `ี` | `ก` `้` / `ก` `ี` (the last one wins, reported as a guess) |
 | Nikhahit (ํ) on top of sara am (ำ) | `ก` `ํ` `ำ` | `ก` `ำ` |
 | Codes left by old Thai PDF fonts | `ก` `U+F70A` | `ก` `่` |
+
+**Reported only, left untouched (`Level::Unfixed`, always on):**
+
+| Issue | Example | What happens |
+| --- | --- | --- |
+| Orphan vowel or tone mark with no base consonant | ` ่` at line start or after a space | Reported as `OrphanMark` (removable with `drop_orphan_marks(true)`) |
+| Repeated leading vowel | `โโ`, `ใใ`, `ไไ`, `แแ` | Reported as `RepeatedLeadingVowel` |
+| Impossible mark combination on one consonant | `กิู`, `ก่็`, `กำุ` | Reported as `ImpossibleMarks` |
 
 ### Codes from old Thai PDF fonts
 
@@ -273,10 +281,45 @@ Latest run (2026-12-16): 186 tests and 88 code examples (from both guides) pass,
 
 One file per subject:
 
+```text
+thai-tidy/
+├── src/
+│   ├── lib.rs              # public API & crate docs
+│   ├── options.rs          # Options & presets (new, novel, subtitle, encoding_only)
+│   ├── style.rs            # writing-style enums
+│   ├── report.rs           # Fix, FixKind & Level
+│   ├── search.rs           # search_key, find_all & SearchOptions
+│   ├── pieces.rs           # normalize_pieces & normalize_pieces_changes
+│   ├── syllable.rs         # Thai syllable cluster & mark order
+│   ├── old_pdf.rs          # legacy Windows/Mac PDF PUA codes
+│   ├── changes/
+│   │   ├── mod.rs          # Change & apply_to / apply_to_pieces
+│   │   └── build.rs        # grouping fixes into non-overlapping changes
+│   ├── glyphs/
+│   │   ├── mod.rs          # character kinds & digit conversion
+│   │   └── clock.rs        # Latin codes, ellipsis boundaries & clock times
+│   └── engine/
+│       ├── mod.rs          # main pass state & dispatch
+│       ├── first_pass.rs   # invisible chars, PDF codes & optional orphan removal
+│       ├── scan.rs         # zero-copy fast path for clean text
+│       ├── spacing.rs      # spaces, trailing spaces, ๆ & ฯ spacing
+│       ├── quotes.rs       # quotation marks, apostrophes, feet & inches
+│       ├── symbols.rs      # ellipsis, digits & AM/PM spacing
+│       └── thai.rs         # syllables, เเ → แ, orphan marks & repeated vowels
+├── demo/                   # WebAssembly bridge & React/Vite/Tailwind playground (v2.0.0)
+│   ├── src/lib.rs          # WASM bridge
+│   ├── web/                # playground source (React 19 + Vite 6 + TS + Tailwind v4)
+│   ├── build.mjs           # single-file bundler & parity checker (--check)
+│   └── index.html          # offline single-file playground
+├── bindings/npm/           # JavaScript/TypeScript WebAssembly package
+├── examples/fix.rs         # CLI example
+└── tests/                  # integration, corpus, exhaustive, property & speed tests
+```
+
 | File | What it holds |
 | --- | --- |
 | `src/lib.rs` | Crate documentation and the public functions `normalize` `normalize_with` `normalize_report` `is_normalized` |
-| `src/options.rs` | `Options` and its three presets |
+| `src/options.rs` | `Options` and its presets |
 | `src/style.rs` | The writing-style choices: mai yamok (ๆ), ellipsis, quotes, quote scope, digits |
 | `src/report.rs` | The repair report `Fix` `FixKind` and the three warning levels `Level` |
 | `src/changes/` | `normalize_changes` and `Change` (`mod.rs`), plus span grouping (`build.rs`) |
@@ -284,17 +327,20 @@ One file per subject:
 | `src/pieces.rs` | `normalize_pieces` and `normalize_pieces_changes`, for text cut into pieces at its tags |
 | `src/syllable.rs` | One Thai syllable and the standard order of its marks |
 | `src/old_pdf.rs` | Codes left by old Thai PDF fonts, and which groups to convert |
-| `src/glyphs.rs` | What kind of character this is (space, quote, digit, emoji), and rules that look at its neighbours |
+| `src/glyphs/` | Character kinds (`mod.rs`) and neighbour rules for Latin codes, ellipses, and clock times (`clock.rs`) |
 | `src/engine/mod.rs` | Reads the text one character at a time and hands each to the file for its kind |
+| `src/engine/first_pass.rs` | First pass: invisible characters, old PDF codes, and optional orphan-mark removal |
 | `src/engine/scan.rs` | A quick look at whether anything needs repairing, so clean text goes back without a copy |
 | `src/engine/spacing.rs` | Spaces, trailing spaces, line breaks and the spacing around mai yamok (ๆ) and paiyan (ฯ) |
 | `src/engine/quotes.rs` | Quotation marks: opening, closing, apostrophes, feet and inches |
-| `src/engine/symbols.rs` | Ellipsis and digits |
+| `src/engine/symbols.rs` | Ellipsis, digits and AM/PM spacing |
 | `src/engine/thai.rs` | Thai syllables, `เเ` for `แ`, stray marks, doubled leading vowels |
+| `demo/` | Offline try-it web playground (`demo/web/` React + Vite + TS + Tailwind compiled with WASM into `demo/index.html`) |
 | `bindings/npm/` | JavaScript/TypeScript WebAssembly package (built with `node bindings/npm/build.mjs`) |
 
 ## Related work
 
+- [PyThaiNLP](https://github.com/PyThaiNLP/pythainlp) (`pythainlp.util.normalize`) is the well-known Python Thai NLP library that inspired `thai-tidy`'s normalization rules and design. `thai-tidy` brings Thai encoding repair, writing-style normalization, tagged-piece support, and structured per-repair reporting to Rust (`no_std`) and WebAssembly
 - [kham-core](https://crates.io/crates/kham-core) segments Thai words and has a cleaner that collapses repeated tone marks and joins sara am (ำ). thai-tidy adds the `เเ` repair, mark reordering, writing style and a report of every repair
 - [@thai/text-cleaner](https://jsr.io/@thai/text-cleaner) a Thai text cleaner for JavaScript
 

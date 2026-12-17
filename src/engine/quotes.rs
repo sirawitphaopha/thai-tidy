@@ -3,7 +3,9 @@
 //! spaces just inside them.
 
 use super::State;
-use crate::glyphs::{is_any_digit, is_double_quote, is_line_break, is_odd_space, is_single_quote, is_word_char};
+use crate::glyphs::{
+    is_any_digit, is_double_quote, is_line_break, is_odd_space, is_single_quote, is_word_char,
+};
 use crate::report::FixKind;
 use crate::style::{QuoteScope, Quotes};
 
@@ -58,7 +60,11 @@ fn role_of(st: &mut State<'_>, double: bool, next: Option<char>) -> Role {
         if !st.double_open && !has_partner(st, true) {
             return Role::Unpaired;
         }
-        let r = if st.double_open { Role::Close } else { Role::Open };
+        let r = if st.double_open {
+            Role::Close
+        } else {
+            Role::Open
+        };
         st.double_open = !st.double_open;
         return r;
     }
@@ -74,7 +80,11 @@ fn role_of(st: &mut State<'_>, double: bool, next: Option<char>) -> Role {
     } else if !st.single_open && !has_partner(st, false) {
         Role::Unpaired
     } else {
-        let r = if st.single_open { Role::Close } else { Role::Open };
+        let r = if st.single_open {
+            Role::Close
+        } else {
+            Role::Open
+        };
         st.single_open = !st.single_open;
         r
     }
@@ -91,7 +101,10 @@ pub(super) fn has_partner_from(st: &State<'_>, at: usize, double: bool) -> bool 
             return false;
         }
         let k = start + n;
-        let between_letters = k.checked_sub(1).and_then(|p| st.chars.get(p)).is_some_and(|&p| is_word_char(p))
+        let between_letters = k
+            .checked_sub(1)
+            .and_then(|p| st.chars.get(p))
+            .is_some_and(|&p| is_word_char(p))
             && st.chars.get(k + 1).is_some_and(|n| n.is_ascii_alphabetic());
         if (double && is_double_quote(c)) || (!double && is_single_quote(c) && !between_letters) {
             return true;

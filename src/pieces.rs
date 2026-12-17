@@ -30,7 +30,13 @@ fn run_pieces<S: AsRef<str>>(pieces: &[S], options: Options) -> PiecesRun {
 
     let mut fixes = Vec::new();
     let mut origin = Vec::new();
-    let out = process(&joined, options, Some(&mut fixes), Some(&piece_of), Some(&mut origin));
+    let out = process(
+        &joined,
+        options,
+        Some(&mut fixes),
+        Some(&piece_of),
+        Some(&mut origin),
+    );
 
     let mut result: Vec<String> = pieces.iter().map(|_| String::new()).collect();
     let mut current = 0;
@@ -45,7 +51,9 @@ fn run_pieces<S: AsRef<str>>(pieces: &[S], options: Options) -> PiecesRun {
     for f in &mut fixes {
         let p = piece_of.get(f.char_index).copied().unwrap_or(0);
         f.piece = p;
-        f.piece_byte_index = f.byte_index.saturating_sub(piece_start.get(p).copied().unwrap_or(0));
+        f.piece_byte_index = f
+            .byte_index
+            .saturating_sub(piece_start.get(p).copied().unwrap_or(0));
     }
     fixes.sort_by_key(|f| f.byte_index);
     PiecesRun {
