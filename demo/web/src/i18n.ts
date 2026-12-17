@@ -29,6 +29,9 @@ export interface Dict {
   fixAll: string;
   undo: string;
   sample: string;
+  stressSample: string;
+  stressSampleTitle: string;
+  stressLoaded: string;
   open: string;
   copy: string;
   save: string;
@@ -107,6 +110,9 @@ export const TEXT: Record<Lang, Dict> = {
     fixAll: "แก้ทั้งหมด",
     undo: "ย้อนกลับ",
     sample: "ตัวอย่าง",
+    stressSample: "355 KB",
+    stressSampleTitle: "โหลดคลังทดสอบสาธารณสมบัติ ~355 KB (5 หมวด พร้อมจุดผิดจริง 25%) แล้วกดตรวจสดๆ",
+    stressLoaded: "โหลดข้อความทดสอบ ~355 KB และตรวจครบแล้ว",
     open: "เปิดไฟล์",
     copy: "คัดลอก",
     save: "บันทึก",
@@ -177,6 +183,8 @@ export const TEXT: Record<Lang, Dict> = {
       quote_scope: "คำพูดจับคู่ข้ามบรรทัด",
       spaced_dots: "อ่าน . . . เป็นจุดไข่ปลา",
       space_before_am_pm: "วรรคก่อน AM PM",
+      allow_placeholder_base: "ยกเว้นขีดแทนพยัญชนะ (-่ / –ั / &nbsp;ั)",
+      collapse_repeated_leading_vowels: "ยุบสระหน้าซ้ำเหมือนกัน (แแ / โโ / ไไ / ใใ)",
       yamok: "ไม้ยมก (ๆ)",
       ellipsis: "จุดไข่ปลา (…)",
       quotes: "เครื่องหมายคำพูด (“ ”)",
@@ -185,6 +193,8 @@ export const TEXT: Record<Lang, Dict> = {
     optTip: {
       trim_trailing_spaces: "ลบวรรค แท็บ และช่องว่างแปลกท้ายบรรทัด เช่น ก ข  ⏎ → ก ข⏎",
       paiyan_spacing: "เว้นวรรครอบ ฯลฯ และหลัง ฯ เช่น ขนม ฯลฯ มากมาย · ฯพณฯ ไม่แตะ",
+      allow_placeholder_base: "ยอมรับ - – ◌ และ &nbsp; หน้าสระ/วรรณยุกต์ในตำราไวยากรณ์หรือตารางเว็บ ไม่เตือนเป็นสระลอย",
+      collapse_repeated_leading_vowels: "ยุบสระหน้าตัวเดียวกันที่พิมพ์ซ้ำให้เหลือตัวเดียว (แแ→แ, โโ→โ, ไไ→ไ, ใใ→ใ) · ไม่เดาสระต่างชนิดเช่น เแ",
     },
     choice: {
       yamok: ["ไม่แตะ", "เว้นวรรคแบบราชบัณฑิต"],
@@ -201,6 +211,7 @@ export const TEXT: Record<Lang, Dict> = {
       OrphanMark: "สระหรือวรรณยุกต์ไม่มีพยัญชนะนำ จอมักไม่แสดง แต่พิมพ์ออกกระดาษหรือเปิดโปรแกรมอื่นจะโผล่ แก้อัตโนมัติไม่ได้ ถ้าอยากลบ เปิดตัวเลือก “ลบสระ วรรณยุกต์ที่ไม่มีพยัญชนะนำ”",
       OrphanMarkRemoved: "ลบสระหรือวรรณยุกต์ที่ไม่มีพยัญชนะนำ เครื่องหมายนี้อาจเป็นของตัวอักษรที่หายไป ควรดู",
       RepeatedLeadingVowel: "สระหน้าซ้ำสองตัว (โโ ใใ ไไ แแ) น่าจะพิมพ์ผิด แต่บางคำตั้งใจ ต้องดูเอง",
+      RepeatedLeadingVowelCollapsed: "ยุบสระหน้าตัวเดียวกันที่พิมพ์ซ้ำ (แแ โโ ไไ ใใ) ให้เหลือตัวเดียว ควรตรวจสอบอีกครั้ง",
       ImpossibleMarks: "เครื่องหมายบนพยัญชนะเดียวกันที่อยู่ด้วยกันไม่ได้ ไม่ได้แก้",
       SaraAmComposed: "นิคหิตกับสระอา (ํ + า) ต่อเป็นสระอำ (ำ) ตัวเดียว",
       InvisibleRemoved: "ลบอักขระล่องหนที่ติดมาตอนก๊อปจากเว็บหรือ PDF",
@@ -233,6 +244,18 @@ export const TEXT: Record<Lang, Dict> = {
       filterWeb: "หน้าเว็บ",
       filterCrate: "เครต (Rust)",
       entries: [
+        {
+          kind: "crate",
+          version: "crate 0.3.3",
+          date: "2026-12-17",
+          badge: "รุ่นล่าสุด",
+          items: [
+            "อัปเกรดการค้นหา find_all_with เป็นอัลกอริทึม KMP เวลาเชิงเส้น O(N + M)",
+            "เพิ่มตัวเลือก allow_placeholder_base ยอมรับ - – ◌ และ &nbsp; หน้าสระ/วรรณยุกต์ในตำราและตารางเว็บ (ปิดเป็นค่าเริ่มต้น)",
+            "เพิ่มตัวเลือก collapse_repeated_leading_vowels ยุบสระหน้าซ้ำเหมือนกัน (แแ/โโ/ไไ/ใใ รวมถึง เเแ/แเเ/เเเเ → แ) ระดับ Check (เปิดเริ่มต้นใน new/novel/subtitle)",
+            "อัปเกรด bindings/npm ครบเท่าฝั่ง Rust (searchKeyWith, findAllWith, applyChange, applyChangeToPieces, build.mjs --check) และเพิ่มปุ่มลองเทส 355 KB บนหน้าเว็บ",
+          ],
+        },
         {
           kind: "web",
           version: "Web v2.0.0",
@@ -417,6 +440,9 @@ export const TEXT: Record<Lang, Dict> = {
     fixAll: "Fix all",
     undo: "Undo",
     sample: "Sample",
+    stressSample: "355 KB",
+    stressSampleTitle: "Load ~355 KB multi-genre Public Domain Thai stress test (25% compound faults) and scan live",
+    stressLoaded: "Loaded ~355 KB stress test and scanned",
     open: "Open",
     copy: "Copy",
     save: "Save",
@@ -487,6 +513,8 @@ export const TEXT: Record<Lang, Dict> = {
       quote_scope: "Quotes pair across lines",
       spaced_dots: "Read . . . as an ellipsis",
       space_before_am_pm: "Space before AM or PM",
+      allow_placeholder_base: "Allow placeholder bases (-่ / –ั / &nbsp;ั)",
+      collapse_repeated_leading_vowels: "Collapse repeated leading vowels (แแ / โโ / ไไ / ใใ)",
       yamok: "Mai yamok (ๆ)",
       ellipsis: "Ellipsis (…)",
       quotes: "Quotation marks (“ ”)",
@@ -495,6 +523,8 @@ export const TEXT: Record<Lang, Dict> = {
     optTip: {
       trim_trailing_spaces: "Remove spaces, tabs and odd spaces at line ends, e.g. ก ข  ⏎ → ก ข⏎",
       paiyan_spacing: "Royal Institute spacing for ฯลฯ and ฯ; ฯพณฯ is left alone",
+      allow_placeholder_base: "Treat -, –, ◌, and &nbsp; before a Thai mark as a valid grammatical placeholder instead of OrphanMark",
+      collapse_repeated_leading_vowels: "Collapse repeated identical leading vowels (แแ→แ, โโ→โ, ไไ→ไ, ใใ→ใ) to one; mixed vowels like เแ are untouched",
     },
     choice: {
       yamok: ["Leave alone", "Royal Institute spacing"],
@@ -511,6 +541,7 @@ export const TEXT: Record<Lang, Dict> = {
       OrphanMark: "A vowel or tone mark with no consonant in front. Screens often hide it, but it shows up in print or in other programs. It cannot be fixed safely; turn on “Remove marks with no consonant” to remove it",
       OrphanMarkRemoved: "Removed a vowel or tone mark with no consonant in front. It may have belonged to a lost letter, check it",
       RepeatedLeadingVowel: "A leading vowel typed twice (โโ ใใ ไไ แแ). Probably a typo, but some words mean it, look yourself",
+      RepeatedLeadingVowelCollapsed: "Collapsed repeated identical leading vowels (แแ โโ ไไ ใใ) down to one; check the word",
       ImpossibleMarks: "Marks that cannot sit together on one consonant, left as typed",
       SaraAmComposed: "Nikhahit plus sara aa (ํ + า) joined into one sara am (ำ)",
       InvisibleRemoved: "Removed an invisible character picked up when copying from the web or a PDF",
@@ -543,6 +574,18 @@ export const TEXT: Record<Lang, Dict> = {
       filterWeb: "Web",
       filterCrate: "Crate (Rust)",
       entries: [
+        {
+          kind: "crate",
+          version: "crate 0.3.3",
+          date: "2026-12-17",
+          badge: "Latest",
+          items: [
+            "Upgraded find_all_with to linear-time KMP O(N + M) search",
+            "Added allow_placeholder_base option to accept -, –, ◌, and &nbsp; before Thai marks in grammar notes and web tables (off by default)",
+            "Added collapse_repeated_leading_vowels option (Level::Check) to collapse repeated identical leading vowels (แแ/โโ/ไไ/ใใ, including เเแ/แเเ/เเเเ -> แ) down to one (on in new/novel/subtitle)",
+            "Brought bindings/npm to full Rust parity (searchKeyWith, findAllWith, applyChange, applyChangeToPieces, build.mjs --check) and added a live 355 KB stress-test button in demo/web",
+          ],
+        },
         {
           kind: "web",
           version: "Web v2.0.0",

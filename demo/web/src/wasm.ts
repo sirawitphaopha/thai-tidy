@@ -17,6 +17,8 @@ export const BITS: BoolOptionKey[] = [
   "quote_scope",
   "spaced_dots",
   "space_before_am_pm",
+  "allow_placeholder_base",
+  "collapse_repeated_leading_vowels",
 ];
 
 // Explicit bit positions matching demo/src/lib.rs (bits 8..15 hold TWO).
@@ -32,6 +34,8 @@ export const BIT_POS: Record<BoolOptionKey, number> = {
   space_before_am_pm: 16,
   trim_trailing_spaces: 17,
   paiyan_spacing: 18,
+  allow_placeholder_base: 19,
+  collapse_repeated_leading_vowels: 20,
 };
 
 export const TWO: Record<ChoiceOptionKey, number> = {

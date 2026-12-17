@@ -71,7 +71,24 @@ function packOptions(opts) {
   flags = setBit(flags, 16, opts.spaceBeforeAmPm);
   flags = setBit(flags, 17, opts.trimTrailingSpaces);
   flags = setBit(flags, 18, opts.paiyanSpacing);
+  flags = setBit(flags, 19, opts.allowPlaceholderBase);
+  flags = setBit(flags, 20, opts.collapseRepeatedLeadingVowels);
   return flags >>> 0;
+}
+
+function packSearchOptions(sopts) {
+  let repairsFlags = wasm.default_search_repairs_flags() >>> 0;
+  let sFlags = wasm.default_search_flags() >>> 0;
+  if (!sopts) return { repairsFlags, sFlags };
+
+  if (sopts.repairs !== undefined) {
+    repairsFlags = packOptions(sopts.repairs);
+  }
+  sFlags = setBit(sFlags, 0, sopts.sameQuotes);
+  sFlags = setBit(sFlags, 1, sopts.sameDigits);
+  sFlags = setBit(sFlags, 2, sopts.ignoreCase);
+  sFlags = setBit(sFlags, 3, sopts.ignoreYamokSpaces);
+  return { repairsFlags: repairsFlags >>> 0, sFlags: sFlags >>> 0 };
 }
 
 function buildByteToUtf16(text) {
@@ -213,14 +230,24 @@ export function searchKey(text) {
   return readOutput(outLen);
 }
 
-export function findAll(haystack, needle) {
+export function searchKeyWith(text, searchOptions) {
+  const len = writeString(text);
+  const { repairsFlags, sFlags } = packSearchOptions(searchOptions);
+  const outLen = wasm.search_key_with_wasm(len, repairsFlags, sFlags);
+  return readOutput(outLen);
+}
+
+function writeHaystackNeedle(haystack, needle) {
   const hBytes = encoder.encode(haystack);
   const nBytes = encoder.encode(needle);
   const ptr = wasm.input_buffer(hBytes.length + nBytes.length);
   const mem = new Uint8Array(wasm.memory.buffer, ptr, hBytes.length + nBytes.length);
   mem.set(hBytes, 0);
   mem.set(nBytes, hBytes.length);
-  const outLen = wasm.find_all_wasm(hBytes.length, nBytes.length);
+  return { hLen: hBytes.length, nLen: nBytes.length };
+}
+
+function mapMatches(haystack, outLen) {
   const raw = JSON.parse(readOutput(outLen));
   const map = buildByteToUtf16(haystack);
   return raw.map((r) => ({
@@ -229,4 +256,47 @@ export function findAll(haystack, needle) {
     byteStart: r.byteStart,
     byteEnd: r.byteEnd,
   }));
+}
+
+export function findAll(haystack, needle) {
+  const { hLen, nLen } = writeHaystackNeedle(haystack, needle);
+  const outLen = wasm.find_all_wasm(hLen, nLen);
+  return mapMatches(haystack, outLen);
+}
+
+export function findAllWith(haystack, needle, searchOptions) {
+  const { hLen, nLen } = writeHaystackNeedle(haystack, needle);
+  const { repairsFlags, sFlags } = packSearchOptions(searchOptions);
+  const outLen = wasm.find_all_with_wasm(hLen, nLen, repairsFlags, sFlags);
+  return mapMatches(haystack, outLen);
+}
+
+export function applyChange(text, change) {
+  if (change.level === "unfixed") return text;
+  return (
+    text.slice(0, change.index) +
+    change.replacement +
+    text.slice(change.index + change.length)
+  );
+}
+
+export function applyChangeToPieces(pieces, change) {
+  if (change.level === "unfixed") return pieces.slice();
+  const cEnd = change.index + change.length;
+  const out = [];
+  let pStart = 0;
+  for (let p = 0; p < pieces.length; p++) {
+    const s = pieces[p];
+    if (p === change.piece) {
+      const tailStart = Math.min(Math.max(cEnd - pStart, 0), s.length);
+      out.push(s.slice(0, change.pieceIndex) + change.replacement + s.slice(tailStart));
+    } else if (p > change.piece && pStart < cEnd) {
+      const tailStart = Math.min(Math.max(cEnd - pStart, 0), s.length);
+      out.push(s.slice(tailStart));
+    } else {
+      out.push(s);
+    }
+    pStart += s.length;
+  }
+  return out;
 }

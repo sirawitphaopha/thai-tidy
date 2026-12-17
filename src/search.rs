@@ -207,6 +207,27 @@ pub fn find_all(haystack: &str, needle: &str) -> Vec<Range<usize>> {
     find_all_with(haystack, needle, SearchOptions::new())
 }
 
+/// Longest proper prefix-suffix lengths for linear-time KMP matching.
+fn kmp_lps(needle: &[char]) -> Vec<usize> {
+    let mut lps = alloc::vec![0; needle.len()];
+    let mut len = 0;
+    let mut i = 1;
+    while let Some(&ch) = needle.get(i) {
+        if needle.get(len) == Some(&ch) {
+            len += 1;
+            if let Some(slot) = lps.get_mut(i) {
+                *slot = len;
+            }
+            i += 1;
+        } else if len > 0 {
+            len = lps.get(len - 1).copied().unwrap_or(0);
+        } else {
+            i += 1;
+        }
+    }
+    lps
+}
+
 /// [`find_all`] with your own idea of what counts as the same.
 ///
 /// ```
@@ -249,15 +270,23 @@ pub fn find_all_with(haystack: &str, needle: &str, options: SearchOptions) -> Ve
         })
     };
 
+    let lps = kmp_lps(&needle_key);
     let mut found: Vec<Range<usize>> = Vec::new();
     let mut prev_stop = 0;
-    let mut i = 0;
-    while i + needle_key.len() <= key.len() {
-        let end = i + needle_key.len();
-        if key.get(i..end) != Some(needle_key.as_slice()) {
-            i += 1;
+    let mut matched = 0;
+    for (k, &ch) in key.iter().enumerate() {
+        while matched > 0 && needle_key.get(matched) != Some(&ch) {
+            matched = lps.get(matched - 1).copied().unwrap_or(0);
+        }
+        if needle_key.get(matched) == Some(&ch) {
+            matched += 1;
+        }
+        if matched < needle_key.len() {
             continue;
         }
+        let end = k + 1;
+        let i = end - needle_key.len();
+        matched = 0;
         // The match covers every typed character its key characters came
         // from, plus the folded ones after it.
         let first = from.get(i).copied().unwrap_or(0);
@@ -287,7 +316,6 @@ pub fn find_all_with(haystack: &str, needle: &str, options: SearchOptions) -> Ve
                 prev_stop = stop;
             }
         }
-        i = end;
     }
     found
 }

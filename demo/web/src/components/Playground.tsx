@@ -22,6 +22,7 @@ import {
   AlertTriangle,
   OctagonAlert,
   Sparkles,
+  Zap,
 } from "lucide-react";
 import type { Dict } from "../i18n";
 import type {
@@ -54,6 +55,7 @@ interface PlaygroundProps {
   onFixOne: (idx: number) => void;
   onUndo: () => void;
   onSample: () => void;
+  onStressSample: () => void;
   onOpenFile: (file: File) => void;
   onPaste: () => void;
   onCopy: () => void;
@@ -312,6 +314,17 @@ export function Playground(props: PlaygroundProps) {
             >
               <BookOpen className="h-3.5 w-3.5 text-teal-600" />
               <span className="hidden md:inline">{t.sample}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={props.onStressSample}
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-amber-200/90 bg-amber-50/60 px-2.5 text-xs font-medium text-amber-800 transition hover:border-amber-300 hover:bg-amber-100/80 disabled:opacity-40"
+              title={t.stressSampleTitle}
+            >
+              <Zap className="h-3.5 w-3.5 text-amber-600" />
+              <span>{t.stressSample}</span>
             </button>
 
             <div className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" />

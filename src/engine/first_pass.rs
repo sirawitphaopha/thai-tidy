@@ -5,6 +5,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use super::thai::has_placeholder_base;
 use crate::glyphs::{is_invisible, joins_emoji, ZWJ};
 use crate::old_pdf::{pua_runs_to_convert, pua_to_thai};
 use crate::report::{FixKind, Reporter};
@@ -52,7 +53,7 @@ pub(super) fn first_pass(
         at.push(k);
     }
     if o.drop_orphan_marks {
-        drop_orphans(&mut chars, &mut at, rep);
+        drop_orphans(&mut chars, &mut at, o.allow_placeholder_base, rep);
     }
     (chars, at)
 }
@@ -60,7 +61,12 @@ pub(super) fn first_pass(
 /// Remove marks that no consonant would take, reporting each run. Done in the
 /// first pass so that rules looking at neighbours (a quote after a digit)
 /// see the text as it will finally read.
-fn drop_orphans(chars: &mut Vec<char>, at: &mut Vec<usize>, rep: &mut Reporter<'_>) {
+fn drop_orphans(
+    chars: &mut Vec<char>,
+    at: &mut Vec<usize>,
+    allow_placeholder: bool,
+    rep: &mut Reporter<'_>,
+) {
     let mut keep = alloc::vec![true; chars.len()];
     let mut scratch = String::new();
     let mut i = 0;
@@ -72,15 +78,20 @@ fn drop_orphans(chars: &mut Vec<char>, at: &mut Vec<usize>, rep: &mut Reporter<'
             i += 1 + rebuild_cluster(rest, &mut scratch).consumed;
         } else if is_mark(c) || c == SARA_AM {
             let first = i;
+            let allowed = allow_placeholder && has_placeholder_base(chars, first);
             while chars.get(i).is_some_and(|&m| is_mark(m) || m == SARA_AM) {
-                if let Some(k) = keep.get_mut(i) {
-                    *k = false;
+                if !allowed {
+                    if let Some(k) = keep.get_mut(i) {
+                        *k = false;
+                    }
                 }
                 i += 1;
             }
-            let start = at.get(first).copied().unwrap_or(0);
-            let end = at.get(i - 1).copied().unwrap_or(start);
-            rep.fix(FixKind::OrphanMarkRemoved, start, end - start + 1);
+            if !allowed {
+                let start = at.get(first).copied().unwrap_or(0);
+                let end = at.get(i - 1).copied().unwrap_or(start);
+                rep.fix(FixKind::OrphanMarkRemoved, start, end - start + 1);
+            }
         } else {
             i += 1;
         }

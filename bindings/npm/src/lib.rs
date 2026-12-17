@@ -8,9 +8,9 @@ use std::cell::RefCell;
 use std::fmt::Write as _;
 
 use thai_tidy::{
-    find_all, normalize_changes, normalize_pieces, normalize_pieces_changes, normalize_report,
-    normalize_with, search_key, Change, Digits, Ellipsis, Fix, Level, Options, QuoteScope, Quotes,
-    Yamok,
+    find_all, find_all_with, normalize_changes, normalize_pieces, normalize_pieces_changes,
+    normalize_report, normalize_with, search_key, search_key_with, Change, Digits, Ellipsis, Fix,
+    Level, Options, QuoteScope, Quotes, SearchOptions, Yamok,
 };
 
 thread_local! {
@@ -200,12 +200,59 @@ pub extern "C" fn search_key_wasm(len: usize) -> usize {
     write_output(search_key(&text))
 }
 
+/// Default `SearchOptions::new().repairs` packed as option bitflags.
+#[allow(unsafe_code)] // only for #[no_mangle]: JavaScript finds the function by name
+#[no_mangle]
+pub extern "C" fn default_search_repairs_flags() -> u32 {
+    flags(SearchOptions::new().repairs)
+}
+
+/// Default `SearchOptions::new()` fold bitflags (bits 0..=3).
+#[allow(unsafe_code)] // only for #[no_mangle]: JavaScript finds the function by name
+#[no_mangle]
+pub extern "C" fn default_search_flags() -> u32 {
+    search_flags(SearchOptions::new())
+}
+
+/// Build a canonical search key using custom `SearchOptions`.
+#[allow(unsafe_code)] // only for #[no_mangle]: JavaScript finds the function by name
+#[no_mangle]
+pub extern "C" fn search_key_with_wasm(len: usize, repairs_flags: u32, s_flags: u32) -> usize {
+    let text = read_input(len);
+    write_output(search_key_with(
+        &text,
+        search_options(repairs_flags, s_flags),
+    ))
+}
+
 /// Find all matches of `needle` in `haystack` (concatenated in the input
 /// buffer), returning JSON `[{"byteStart":..., "byteEnd":...}]`.
 #[allow(unsafe_code)] // only for #[no_mangle]: JavaScript finds the function by name
 #[no_mangle]
 pub extern "C" fn find_all_wasm(text_len: usize, needle_len: usize) -> usize {
-    let (text, needle) = INPUT.with(|b| {
+    let (text, needle) = read_haystack_needle(text_len, needle_len);
+    write_matches_json(find_all(&text, &needle))
+}
+
+/// Find all matches of `needle` in `haystack` using custom `SearchOptions`.
+#[allow(unsafe_code)] // only for #[no_mangle]: JavaScript finds the function by name
+#[no_mangle]
+pub extern "C" fn find_all_with_wasm(
+    text_len: usize,
+    needle_len: usize,
+    repairs_flags: u32,
+    s_flags: u32,
+) -> usize {
+    let (text, needle) = read_haystack_needle(text_len, needle_len);
+    write_matches_json(find_all_with(
+        &text,
+        &needle,
+        search_options(repairs_flags, s_flags),
+    ))
+}
+
+fn read_haystack_needle(text_len: usize, needle_len: usize) -> (String, String) {
+    INPUT.with(|b| {
         let b = b.borrow();
         let t = b.get(..text_len).unwrap_or_default();
         let n = text_len
@@ -216,9 +263,12 @@ pub extern "C" fn find_all_wasm(text_len: usize, needle_len: usize) -> usize {
             String::from_utf8_lossy(t).into_owned(),
             String::from_utf8_lossy(n).into_owned(),
         )
-    });
+    })
+}
+
+fn write_matches_json(ranges: Vec<std::ops::Range<usize>>) -> usize {
     let mut s = String::from("[");
-    for (i, r) in find_all(&text, &needle).into_iter().enumerate() {
+    for (i, r) in ranges.into_iter().enumerate() {
         if i > 0 {
             s.push(',');
         }
@@ -226,6 +276,24 @@ pub extern "C" fn find_all_wasm(text_len: usize, needle_len: usize) -> usize {
     }
     s.push(']');
     write_output(s)
+}
+
+fn search_flags(o: SearchOptions) -> u32 {
+    let bit = |on: bool, n: u32| u32::from(on) << n;
+    bit(o.same_quotes, 0)
+        | bit(o.same_digits, 1)
+        | bit(o.ignore_case, 2)
+        | bit(o.ignore_yamok_spaces, 3)
+}
+
+fn search_options(repairs_flags: u32, s_flags: u32) -> SearchOptions {
+    let bit = |n: u32| s_flags & (1 << n) != 0;
+    SearchOptions::new()
+        .repairs(options(repairs_flags))
+        .same_quotes(bit(0))
+        .same_digits(bit(1))
+        .ignore_case(bit(2))
+        .ignore_yamok_spaces(bit(3))
 }
 
 fn preset(n: u32) -> Options {
@@ -266,6 +334,8 @@ fn flags(o: Options) -> u32 {
         | bit(o.space_before_am_pm, 16)
         | bit(o.trim_trailing_spaces, 17)
         | bit(o.paiyan_spacing, 18)
+        | bit(o.allow_placeholder_base, 19)
+        | bit(o.collapse_repeated_leading_vowels, 20)
 }
 
 fn options(opt_flags: u32) -> Options {
@@ -307,6 +377,8 @@ fn options(opt_flags: u32) -> Options {
         .space_before_am_pm(bit(16))
         .trim_trailing_spaces(bit(17))
         .paiyan_spacing(bit(18))
+        .allow_placeholder_base(bit(19))
+        .collapse_repeated_leading_vowels(bit(20))
 }
 
 fn level_name(level: Level) -> &'static str {

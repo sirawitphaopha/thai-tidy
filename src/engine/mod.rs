@@ -207,7 +207,8 @@ pub(crate) fn process(
         let taken = spacing::trailing_space(&mut st, c)
             || spacing::space(&mut st, c)
             || spacing::line_break(&mut st, c)
-            || thai::double_sara_e(&mut st, c);
+            || thai::double_sara_e(&mut st, c)
+            || thai::collapse_repeated_leading_vowel(&mut st, c);
         if taken {
             continue;
         }

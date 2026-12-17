@@ -43,7 +43,8 @@ pub extern "C" fn output_ptr() -> *const u8 {
 /// 3 unify_spaces, 4 collapse_spaces, 5 tight_quotes, 6 quotes pair across
 /// lines, 7 spaced_dots; two bits each from 8 yamok (keep, spaced), 10 ellipsis (keep,
 /// char, dots), 12 quotes (keep, curly, straight), 14 digits (keep, arabic,
-/// thai); 16 space_before_am_pm, 17 trim_trailing_spaces, 18 paiyan_spacing.
+/// thai); 16 space_before_am_pm, 17 trim_trailing_spaces, 18 paiyan_spacing,
+/// 19 allow_placeholder_base, 20 collapse_repeated_leading_vowels.
 #[allow(unsafe_code)] // only for #[no_mangle]: the page finds the function by name
 #[no_mangle]
 pub extern "C" fn check(len: usize, flags: u32) -> usize {
@@ -133,6 +134,8 @@ fn flags(o: Options) -> u32 {
         | bit(o.space_before_am_pm, 16)
         | bit(o.trim_trailing_spaces, 17)
         | bit(o.paiyan_spacing, 18)
+        | bit(o.allow_placeholder_base, 19)
+        | bit(o.collapse_repeated_leading_vowels, 20)
 }
 
 fn hits(text: &str, needle: &str) -> String {
@@ -194,6 +197,8 @@ fn options(flags: u32) -> Options {
         .space_before_am_pm(bit(16))
         .trim_trailing_spaces(bit(17))
         .paiyan_spacing(bit(18))
+        .allow_placeholder_base(bit(19))
+        .collapse_repeated_leading_vowels(bit(20))
 }
 
 /// `{"fixed": "...", "changes": [{"c": start, "n": length, "r": "new
@@ -278,6 +283,11 @@ mod tests {
         assert_eq!(o.ellipsis, Ellipsis::Dots);
         assert_eq!(o.digits, Digits::Arabic);
         assert!(options(1 << 7).spaced_dots && !o.spaced_dots);
+        assert!(options(1 << 19).allow_placeholder_base && !o.allow_placeholder_base);
+        assert!(
+            options(1 << 20).collapse_repeated_leading_vowels
+                && !o.collapse_repeated_leading_vowels
+        );
     }
 
     #[test]
@@ -286,7 +296,7 @@ mod tests {
             assert_eq!(options(preset_flags(n)), preset(n), "preset {n}");
         }
         // every valid combination of flags comes back as it went in
-        for f in 0..(1u32 << 19) {
+        for f in 0..(1u32 << 21) {
             let valid =
                 (f >> 9) & 1 == 0 && (f >> 10) & 3 != 3 && (f >> 12) & 3 != 3 && (f >> 14) & 3 != 3;
             if valid {

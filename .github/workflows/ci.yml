@@ -88,6 +88,8 @@ jobs:
           targets: wasm32-unknown-unknown
       - name: Build the WebAssembly bundle
         run: node bindings/npm/build.mjs
+      - name: Verify npm bundle and crate parity
+        run: node bindings/npm/build.mjs --check
       - name: Run Node tests
         working-directory: bindings/npm
         run: node --test

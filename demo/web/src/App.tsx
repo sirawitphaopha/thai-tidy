@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { guessLang, SAMPLE, TEXT } from "./i18n";
+import { getStressSample355kb } from "./stressSample";
 import type {
   BoolOptionKey,
   CheckResult,
@@ -27,6 +28,8 @@ const DEFAULT_OPTS: WebOptions = {
   quote_scope: false,
   spaced_dots: false,
   space_before_am_pm: true,
+  allow_placeholder_base: false,
+  collapse_repeated_leading_vowels: true,
   yamok: 1,
   ellipsis: 1,
   quotes: 1,
@@ -150,6 +153,14 @@ export function App() {
     if (needle) updateHits(SAMPLE, needle);
   };
 
+  const handleStressSample = () => {
+    const big = getStressSample355kb();
+    setText(big);
+    executeCheck(big, opts);
+    if (needle) updateHits(big, needle);
+    showToast(t.stressLoaded);
+  };
+
   const handlePaste = async () => {
     try {
       const clip = await navigator.clipboard.readText();
@@ -258,6 +269,7 @@ export function App() {
           onFixOne={handleFixOne}
           onUndo={handleUndo}
           onSample={handleSample}
+          onStressSample={handleStressSample}
           onOpenFile={handleOpenFile}
           onPaste={handlePaste}
           onCopy={handleCopy}

@@ -45,6 +45,7 @@ const sourceHash = () => {
     ...collectFiles(join(root, "src"), [".rs"]),
     ...collectFiles(join(here, "src"), [".rs"]),
     ...collectFiles(join(webDir, "src"), [".ts", ".tsx", ".css"]),
+    ...collectFiles(join(root, "tests", "data"), [".txt", ".srt"]),
   ]
     .map((f) => relative(root, f).replaceAll("\\", "/"))
     .sort();

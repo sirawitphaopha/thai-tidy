@@ -10,7 +10,11 @@ import {
   normalizePieces,
   normalizePiecesChanges,
   searchKey,
+  searchKeyWith,
   findAll,
+  findAllWith,
+  applyChange,
+  applyChangeToPieces,
 } from "../index.mjs";
 
 test("README main examples match the Rust crate", () => {
@@ -128,6 +132,65 @@ test("searchKey and findAll match wrongly typed Thai", () => {
     hits.map((h) => text.slice(h.start, h.end)),
     ["เเม่", "แม่"],
   );
+});
+
+test("searchKeyWith and findAllWith respect SearchOptions", () => {
+  assert.notEqual(
+    searchKeyWith("ตอนที่ ๑๒", { sameDigits: false }),
+    searchKeyWith("ตอนที่ 12", { sameDigits: false }),
+  );
+  assert.notEqual(
+    searchKeyWith("“ไป”", { sameQuotes: false }),
+    searchKeyWith('"ไป"', { sameQuotes: false }),
+  );
+  assert.notEqual(
+    searchKeyWith("เด็ก ๆ", { ignoreYamokSpaces: false }),
+    searchKeyWith("เด็กๆ", { ignoreYamokSpaces: false }),
+  );
+
+  const text = "Shin GODZILLA, shin godzilla";
+  const exact = findAllWith(text, "shin", { ignoreCase: false });
+  assert.deepEqual(
+    exact.map((h) => text.slice(h.start, h.end)),
+    ["shin"],
+  );
+
+  // Custom repairs inside SearchOptions
+  assert.notEqual(
+    searchKeyWith("ไป. . .", { repairs: { preset: "encodingOnly" } }),
+    searchKeyWith("ไป...", { repairs: { preset: "encodingOnly" } }),
+  );
+});
+
+test("applyChange and applyChangeToPieces match Rust Change helpers", () => {
+  const text = "🙂 เเม่กับลูกๆ";
+  const { fixed, changes } = normalizeChanges(text, { preset: "new" });
+  let rebuilt = text;
+  for (let i = changes.length - 1; i >= 0; i--) {
+    rebuilt = applyChange(rebuilt, changes[i]);
+  }
+  assert.equal(rebuilt, fixed);
+
+  // Unfixed changes leave text unchanged
+  const bad = "ก\u{0E34}\u{0E39}";
+  const imp = normalizeChanges(bad, { preset: "encodingOnly" });
+  assert.equal(applyChange(bad, imp.changes[0]), bad);
+
+  // Per-piece apply (including cross-piece DoubleSaraE -> TagMoved and emoji)
+  const pieces = ["🙂 เ", "เม่", "เด็กๆ"];
+  const pc = normalizePiecesChanges(pieces, { preset: "new" });
+  let rebuiltPieces = pieces.slice();
+  for (let i = pc.changes.length - 1; i >= 0; i--) {
+    rebuiltPieces = applyChangeToPieces(rebuiltPieces, pc.changes[i]);
+  }
+  assert.deepEqual(rebuiltPieces, pc.pieces);
+
+  // Unfixed piece change returns a copy unchanged
+  const badPieces = ["ก\u{0E34}\u{0E39}", "ข"];
+  const impPieces = normalizePiecesChanges(badPieces, { preset: "encodingOnly" });
+  const afterUnfixed = applyChangeToPieces(badPieces, impPieces.changes[0]);
+  assert.deepEqual(afterUnfixed, badPieces);
+  assert.notEqual(afterUnfixed, badPieces);
 });
 
 test("positions are JavaScript UTF-16 units with non-BMP and ZWJ emoji", () => {

@@ -10,7 +10,7 @@ default:
     @just --list
 
 # Run the full local verification suite (fmt, clippy, crate tests, demo, and npm).
-check: fmt-check clippy test demo-test demo-check npm-test
+check: fmt-check clippy test demo-test demo-check npm-check npm-test
 
 # Check Rust formatting across crate, demo, and npm without modifying files.
 fmt-check:
@@ -43,6 +43,10 @@ demo-check:
 # Rebuild the npm WebAssembly bundle.
 npm-build:
     node bindings/npm/build.mjs
+
+# Verify bindings/npm/dist/wasm.mjs is up to date and matches all crate options and FixKinds.
+npm-check:
+    node bindings/npm/build.mjs --check
 
 # Run npm package tests (including crate Option/FixKind parity check).
 npm-test:

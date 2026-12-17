@@ -29,6 +29,14 @@ The full guide, with every function, every option and the version history, is in
 
 ## What's new
 
+**0.3.3**
+
+- Upgraded `find_all_with` (`src/search.rs`) to linear-time KMP (`O(N + M)`), eliminating worst-case slowdown on long repetitive text
+- `allow_placeholder_base`: treats grammatical placeholders (`-`, en-dash `–`, dotted circle `◌`, and `&nbsp;`) before a Thai mark as a valid base instead of flagging `OrphanMark` (off by default)
+- `collapse_repeated_leading_vowels`: collapses repeated identical leading vowels (`แแ` -> `แ`, `โโ` -> `โ`, `ไไ` -> `ไ`, `ใใ` -> `ใ`, including `เเแ` / `แเเ` / `เเเเ` -> `แ`) as `FixKind::RepeatedLeadingVowelCollapsed` (`Level::Check`); on in `new()`, `novel()`, and `subtitle()`, off in `encoding_only()`
+- Brought `bindings/npm` to full Rust parity (`SearchOptions`, `searchKeyWith`, `findAllWith`, `applyChange`, `applyChangeToPieces`, and `build.mjs --check` wired into `just check` and CI)
+- Expanded the Public Domain / CC0 multi-genre corpus in `tests/data/` (~355 KB), added a live `355 KB` stress-test button in `demo/web`, and added 0.5–5.0 MB / 0%–100% fault-rate benchmarks with Mermaid scaling charts
+
 **0.3.2**
 
 - Fixed idempotence when a clock time with dotted AM/PM meets an ellipsis (`10:30a.m...` -> `10:30 a.m…` on the first pass)
@@ -275,7 +283,50 @@ PROPTEST_CASES=50000 cargo test --release --all-features --test random
 cargo test --release --test speed -- --ignored --nocapture
 ```
 
-Latest run (2026-12-16): 186 tests and 88 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each. Speed (measured 2026-12-08): three megabytes of clean text take 11 ms; text that needs repairs, 35 ms.
+Latest run (2026-12-17): 189 tests and 88 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each.
+
+## Performance (0.5–5 MB)
+
+Measured on a **5.0 MB non-repeating stratified real Thai corpus** (52.8% Thai Wikipedia `CC BY-SA 4.0`, 23.2% Thai Laws exempt under Copyright Act §7, 20.8% Thai Wikisource Public Domain literature, 3.3% Wikimedia Commons Thai `.srt` subtitles & CC0 dialogue), cleaned to a 0%-error baseline and injected with deterministic compound multi-faults (`เเ`, swapped marks, decomposed `ำ`, legacy PDF PUA codes, and ZWSP) — every level verified 100% exact round-trip back to the clean baseline (`cargo test --release --test speed -- --ignored --nocapture`, Windows x64, 2026-12-17).
+
+### Size scaling (0.5 → 5.0 MB at 25% compound fault rate · `thai-tidy v0.3.2` · measured 2026-12-17)
+
+| Size | Clean 0% (ms) | Dirty 25% (ms) | Report 25% (ms) | Fixes | KMP `find_all` (ms) | Hits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.5 MB | 2.7 | 9.7 | 11.2 | 3,542 | 17.6 | 595 |
+| 1.0 MB | 5.5 | 20.0 | 22.5 | 7,378 | 35.0 | 1,388 |
+| 2.0 MB | 11.2 | 40.9 | 45.5 | 15,212 | 70.3 | 1,865 |
+| 3.0 MB | 18.1 | 63.4 | 71.4 | 22,950 | 111.8 | 2,553 |
+| 4.0 MB | 22.4 | 79.7 | 90.3 | 30,296 | 138.2 | 4,353 |
+| 5.0 MB | 28.5 | 97.0 | 109.7 | 36,923 | 169.5 | 5,822 |
+
+```mermaid
+xychart-beta
+    title "thai-tidy linear scaling (0.5 to 5.0 MB real Thai text)"
+    x-axis ["0.5 MB", "1.0 MB", "2.0 MB", "3.0 MB", "4.0 MB", "5.0 MB"]
+    y-axis "Time (ms)" 0 --> 180
+    line "Clean 0% (zero-copy)" [2.7, 5.5, 11.2, 18.1, 22.4, 28.5]
+    line "Dirty 25% (normalize_with)" [9.7, 20.0, 40.9, 63.4, 79.7, 97.0]
+    line "Report 25% (normalize_report)" [11.2, 22.5, 45.5, 71.4, 90.3, 109.7]
+    line "KMP find_all (search)" [17.6, 35.0, 70.3, 111.8, 138.2, 169.5]
+```
+
+### Fault-rate scaling on 5.0 MB (0% → 100% · `thai-tidy v0.3.2` · measured 2026-12-17)
+
+| Fault rate | `normalize_with` (ms) | `normalize_report` (ms) | Fixes | `normalize_pieces` (ms) | KMP `find_all` (ms) | Hits |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0% | 28.9 | 98.2 | 0 | 132.7 | 159.4 | 5,899 |
+| 10% | 101.1 | 110.7 | 14,555 | 148.8 | 174.6 | 5,899 |
+| 25% | 100.8 | 111.9 | 37,417 | 148.1 | 173.3 | 5,899 |
+| 50% | 100.9 | 117.9 | 75,118 | 152.4 | 176.6 | 5,899 |
+| 75% | 101.9 | 120.6 | 114,111 | 154.8 | 175.2 | 5,899 |
+| 100% | 103.7 | 122.2 | 153,036 | 163.4 | 185.4 | 5,899 |
+
+Run it yourself offline with the ~355 KB Public Domain / CC0 multi-genre corpus in `tests/data/`, or point `THAI_TIDY_CORPUS` at any clean 5 MB+ UTF-8 file:
+
+```text
+cargo test --release --test speed -- --ignored --nocapture
+```
 
 ## How the code is laid out
 

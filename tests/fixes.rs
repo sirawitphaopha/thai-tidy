@@ -242,3 +242,76 @@ fn report_positions_are_character_indexes() {
     assert_eq!(fixes.len(), 1);
     assert_eq!(fixes[0].char_index, 3);
 }
+
+#[test]
+fn allow_placeholder_base_off_by_default_and_toggles_cleanly() {
+    let sample = "เ\u{2013}ีย (-่) \u{25CC}ิ &nbsp;ั";
+    // Off in every preset: still reported as OrphanMark.
+    for preset in [
+        Options::new(),
+        Options::novel(),
+        Options::subtitle(),
+        Options::encoding_only(),
+    ] {
+        assert!(!preset.allow_placeholder_base);
+        let (_, fixes) = normalize_report(sample, preset);
+        assert_eq!(
+            fixes
+                .iter()
+                .filter(|f| f.kind == FixKind::OrphanMark)
+                .count(),
+            4
+        );
+    }
+    // On: placeholder bases are accepted with 0 findings, while real orphans still warn.
+    let on = Options::encoding_only().allow_placeholder_base(true);
+    let (out, fixes) = normalize_report(sample, on);
+    assert_eq!(out, sample);
+    assert!(fixes.is_empty());
+
+    let mixed = format!("{sample} และ่ต่อยอด");
+    let (_, mixed_fixes) = normalize_report(&mixed, on);
+    assert_eq!(mixed_fixes.len(), 1);
+    assert_eq!(mixed_fixes[0].kind, FixKind::OrphanMark);
+
+    // Combined with drop_orphan_marks: keeps placeholder marks, drops genuine orphan.
+    let drop_on = on.drop_orphan_marks(true);
+    let (dropped_out, dropped_fixes) = normalize_report(&mixed, drop_on);
+    assert_eq!(dropped_out, format!("{sample} และต่อยอด"));
+    assert_eq!(dropped_fixes.len(), 1);
+    assert_eq!(dropped_fixes[0].kind, FixKind::OrphanMarkRemoved);
+}
+
+#[test]
+fn collapse_repeated_leading_vowels_defaults_and_edge_cases() {
+    assert!(Options::new().collapse_repeated_leading_vowels);
+    assert!(Options::novel().collapse_repeated_leading_vowels);
+    assert!(Options::subtitle().collapse_repeated_leading_vowels);
+    assert!(!Options::encoding_only().collapse_repeated_leading_vowels);
+
+    for (input, expected) in [
+        ("แและ", "และ"),
+        ("โโรงเรียน", "โรงเรียน"),
+        ("โโโโรงเรียน", "โรงเรียน"),
+        ("ไไป", "ไป"),
+        ("ใใจ", "ใจ"),
+        ("เเแแม่", "แม่"),
+        ("แเเแม่", "แม่"),
+        ("เเเเแม่", "แม่"),
+    ] {
+        let (out, fixes) = normalize_report(input, Options::new());
+        assert_eq!(out, expected, "input={input}");
+        assert!(
+            fixes
+                .iter()
+                .any(|f| f.kind == FixKind::RepeatedLeadingVowelCollapsed),
+            "expected RepeatedLeadingVowelCollapsed for {input}: {fixes:?}"
+        );
+        // Idempotent on second run.
+        let (again, fixes2) = normalize_report(&out, Options::new());
+        assert_eq!(again, expected);
+        assert!(fixes2.is_empty(), "second pass not clean: {fixes2:?}");
+    }
+    // Mixed leading vowels (เแ) must NOT be collapsed.
+    assert_eq!(normalize_with("เแรงจูงใจ", Options::new()), "เแรงจูงใจ");
+}

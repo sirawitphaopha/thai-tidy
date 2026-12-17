@@ -83,6 +83,20 @@ pub struct Options {
     /// becomes `กรุงเทพฯ เป็นเมือง`. `ฯพณฯ` is never touched. Off in every
     /// preset.
     pub paiyan_spacing: bool,
+    /// Treat grammatical placeholder characters (`-`, en-dash `–`, dotted circle
+    /// `◌`, and the HTML entity `&nbsp;`) right before a Thai vowel or tone
+    /// mark as a valid base instead of flagging `FixKind::OrphanMark` (or
+    /// removing the mark when `drop_orphan_marks` is on). Useful for Thai
+    /// dictionaries, grammar notes, and Wikipedia tables (`เ–ีย`, `(-่)`,
+    /// `&nbsp;ั`). Off in every preset.
+    pub allow_placeholder_base: bool,
+    /// Collapse two or more identical leading vowels in a row (`แแ` → `แ`,
+    /// `โโ` → `โ`, `ไไ` → `ไ`, `ใใ` → `ใ`) down to one, reported as
+    /// [`FixKind::RepeatedLeadingVowelCollapsed`](crate::FixKind::RepeatedLeadingVowelCollapsed)
+    /// (`Level::Check`). Mixed leading vowels (`เแ`) are not guessed, and `เเ`
+    /// is always repaired to `แ`. On in `new()`, `novel()`, and `subtitle()`;
+    /// off in `encoding_only()`.
+    pub collapse_repeated_leading_vowels: bool,
 }
 
 impl Options {
@@ -94,6 +108,7 @@ impl Options {
         Self::encoding_only()
             .yamok(Yamok::Spaced)
             .space_before_am_pm(true)
+            .collapse_repeated_leading_vowels(true)
     }
 
     /// Encoding fixes only (old PDF codes included). Every style choice is
@@ -116,6 +131,8 @@ impl Options {
             space_before_am_pm: false,
             trim_trailing_spaces: false,
             paiyan_spacing: false,
+            allow_placeholder_base: false,
+            collapse_repeated_leading_vowels: false,
         }
     }
 
@@ -142,6 +159,8 @@ impl Options {
             space_before_am_pm: true,
             trim_trailing_spaces: false,
             paiyan_spacing: false,
+            allow_placeholder_base: false,
+            collapse_repeated_leading_vowels: true,
         }
     }
 
@@ -176,6 +195,7 @@ impl Options {
             .yamok(Yamok::Spaced)
             .space_before_am_pm(true)
             .trim_trailing_spaces(true)
+            .collapse_repeated_leading_vowels(true)
     }
 
     /// Turn old PDF font codes back into Thai, or not.
@@ -282,6 +302,22 @@ impl Options {
     #[must_use]
     pub const fn paiyan_spacing(mut self, on: bool) -> Self {
         self.paiyan_spacing = on;
+        self
+    }
+
+    /// Treat `-`, `–`, `◌`, and `&nbsp;` before a Thai mark as a valid
+    /// placeholder base instead of an orphan mark, or not.
+    #[must_use]
+    pub const fn allow_placeholder_base(mut self, on: bool) -> Self {
+        self.allow_placeholder_base = on;
+        self
+    }
+
+    /// Collapse repeated identical leading vowels (`แแ`, `โโ`, `ไไ`, `ใใ`)
+    /// down to one, or leave them as `Unfixed` warnings.
+    #[must_use]
+    pub const fn collapse_repeated_leading_vowels(mut self, on: bool) -> Self {
+        self.collapse_repeated_leading_vowels = on;
         self
     }
 }

@@ -49,8 +49,13 @@ pub enum FixKind {
     /// [`Level::Check`].
     OrphanMarkRemoved,
     /// The same leading vowel twice in a row (`โโ` `ใใ` `ไไ` `แแ`). Left as
-    /// it is. Level [`Level::Unfixed`].
+    /// it is when [`Options::collapse_repeated_leading_vowels`](crate::Options::collapse_repeated_leading_vowels)
+    /// is off. Level [`Level::Unfixed`].
     RepeatedLeadingVowel,
+    /// Only with [`Options::collapse_repeated_leading_vowels`](crate::Options::collapse_repeated_leading_vowels):
+    /// two or more identical leading vowels in a row (`แแ` `โโ` `ไไ` `ใใ`) were
+    /// collapsed to one. Level [`Level::Check`].
+    RepeatedLeadingVowelCollapsed,
     /// Marks on one consonant that cannot appear together in Thai (an upper
     /// vowel with a lower vowel or phinthu, sara am with an upper or lower
     /// vowel, or mai tai khu with a tone mark). Left as it is. Level
@@ -97,9 +102,10 @@ impl FixKind {
     #[must_use]
     pub const fn level(self) -> Level {
         match self {
-            FixKind::ConflictingMarks | FixKind::TagMoved | FixKind::OrphanMarkRemoved => {
-                Level::Check
-            }
+            FixKind::ConflictingMarks
+            | FixKind::TagMoved
+            | FixKind::OrphanMarkRemoved
+            | FixKind::RepeatedLeadingVowelCollapsed => Level::Check,
             FixKind::OrphanMark | FixKind::RepeatedLeadingVowel | FixKind::ImpossibleMarks => {
                 Level::Unfixed
             }

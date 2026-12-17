@@ -38,7 +38,10 @@ pub(crate) fn needs_work(text: &str, o: Options) -> bool {
             || (o.digits == Digits::Arabic && thai_digit_to_arabic(c).is_some())
             || (o.digits == Digits::Thai && c.is_ascii_digit())
             || (o.space_before_am_pm && matches!(c, 'a' | 'A' | 'p' | 'P') && is_any_digit(prev))
-            || (o.drop_orphan_marks && mark && !is_thai_consonant(base));
+            || (o.drop_orphan_marks && mark && !is_thai_consonant(base))
+            || (o.collapse_repeated_leading_vowels
+                && matches!(c, 'แ' | 'โ' | 'ใ' | 'ไ')
+                && prev == c);
         if hit {
             return true;
         }

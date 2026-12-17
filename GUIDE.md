@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.3.2: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.3.3: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -701,6 +701,19 @@ assert_eq!(normalize_with(&once, o), once);
 ---
 
 ## 9. Version history
+
+### 0.3.3 (2026-12-17)
+
+Added
+
+- `Options::allow_placeholder_base` (off by default): treats grammatical placeholder characters (`-`, en-dash `–`, dotted circle `◌`, and `&nbsp;`) right before a Thai mark as a valid base instead of flagging `FixKind::OrphanMark`
+- `Options::collapse_repeated_leading_vowels` and `FixKind::RepeatedLeadingVowelCollapsed` (`Level::Check`): collapses repeated identical leading vowels (`แแ` -> `แ`, `โโ` -> `โ`, `ไไ` -> `ไ`, `ใใ` -> `ใ`, including `เเแ` / `แเเ` / `เเเเ` -> `แ`) down to one; on in `new()`, `novel()`, and `subtitle()`, off in `encoding_only()`
+- Full Rust parity in `bindings/npm` (`SearchOptions`, `searchKeyWith`, `findAllWith`, `applyChange`, `applyChangeToPieces`, and `bindings/npm/build.mjs --check`)
+- Multi-genre Public Domain / CC0 corpus (~355 KB) in `tests/data/`, a live `355 KB` stress-test button in `demo/web`, and 0.5–5.0 MB / 0%–100% fault-rate scaling benchmarks in `tests/speed.rs`
+
+Improved
+
+- Upgraded `find_all_with` (`src/search.rs`) to linear-time KMP (`O(N + M)`) for fast search on large repetitive documents
 
 ### 0.3.2 (2026-12-16)
 

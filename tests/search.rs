@@ -266,3 +266,22 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn find_all_handles_repetitive_patterns_in_linear_time() {
+    // Non-overlapping KMP matches on repeating prefixes.
+    let hits = find_all("กากากากาก", "กาก");
+    assert_eq!(hits.len(), 2);
+    assert_eq!(&"กากากากาก"[hits[0].clone()], "กาก");
+    assert_eq!(&"กากากากาก"[hits[1].clone()], "กาก");
+
+    // Worst-case input for naive O(N*M) matching: 50,000 'ก's followed by 'ข'
+    // with a 1,000-'ก' + 'ข' needle (50M naive comparisons vs 50K KMP steps).
+    let mut haystack = "ก".repeat(50_000);
+    haystack.push('ข');
+    let mut needle = "ก".repeat(1_000);
+    needle.push('ข');
+    let found = find_all(&haystack, &needle);
+    assert_eq!(found.len(), 1);
+    assert_eq!(&haystack[found[0].clone()], needle);
+}

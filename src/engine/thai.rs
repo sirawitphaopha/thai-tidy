@@ -12,6 +12,12 @@ pub(super) fn double_sara_e(st: &mut State<'_>, c: char) -> bool {
         return false;
     }
     let from = st.here();
+    if st.o.collapse_repeated_leading_vowels && st.out.last() == Some(SARA_AE) {
+        st.fix_range_joined(FixKind::DoubleSaraE, st.i, st.i + 1);
+        st.fix_range_joined(FixKind::RepeatedLeadingVowelCollapsed, st.i, st.i + 1);
+        st.i += 2;
+        return true;
+    }
     let prev_ae = st.out.last() == Some(SARA_AE) && !st.out.s.ends_with("แแ");
     st.out.push(SARA_AE, from);
     st.fix_range_joined(FixKind::DoubleSaraE, st.i, st.i + 1);
@@ -20,6 +26,28 @@ pub(super) fn double_sara_e(st: &mut State<'_>, c: char) -> bool {
     }
     st.i += 2;
     true
+}
+
+/// Collapse runs of identical leading vowels (`แแ`, `โโ`, `ใใ`, `ไไ`) down to
+/// one when `collapse_repeated_leading_vowels` is on.
+pub(super) fn collapse_repeated_leading_vowel(st: &mut State<'_>, c: char) -> bool {
+    if !st.o.collapse_repeated_leading_vowels || !matches!(c, 'แ' | 'โ' | 'ใ' | 'ไ') {
+        return false;
+    }
+    let run = st.chars[st.i..].iter().take_while(|&&ch| ch == c).count();
+    if st.out.last() == Some(c) {
+        st.fix_range_joined(FixKind::RepeatedLeadingVowelCollapsed, st.i, st.i + run - 1);
+        st.i += run;
+        return true;
+    }
+    if run >= 2 {
+        let from = st.here();
+        st.out.push(c, from);
+        st.fix_range_joined(FixKind::RepeatedLeadingVowelCollapsed, st.i, st.i + run - 1);
+        st.i += run;
+        return true;
+    }
+    false
 }
 
 /// โโ ใใ ไไ แแ: report only, telling them apart from real words needs a
@@ -82,7 +110,20 @@ pub(super) fn syllable(st: &mut State<'_>, c: char) -> bool {
     true
 }
 
-/// Marks with no consonant in front of them: copied as they are, reported.
+/// Is the mark at `idx` immediately preceded by a grammatical placeholder
+/// (`-`, en-dash `–`, dotted circle `◌`, or HTML `&nbsp;`)?
+pub(super) fn has_placeholder_base(chars: &[char], idx: usize) -> bool {
+    let Some(prev) = idx.checked_sub(1).and_then(|k| chars.get(k)).copied() else {
+        return false;
+    };
+    if matches!(prev, '-' | '\u{2013}' | '\u{25CC}') {
+        return true;
+    }
+    idx >= 6 && chars.get(idx - 6..idx) == Some(&['&', 'n', 'b', 's', 'p', ';'])
+}
+
+/// Marks with no consonant in front of them: copied as they are, reported
+/// unless `allow_placeholder_base` is on and a placeholder sits right before.
 pub(super) fn orphan_marks(st: &mut State<'_>, c: char) -> bool {
     if !(is_mark(c) || c == SARA_AM) {
         return false;
@@ -91,7 +132,10 @@ pub(super) fn orphan_marks(st: &mut State<'_>, c: char) -> bool {
         .iter()
         .take_while(|&&m| is_mark(m) || m == SARA_AM)
         .count();
-    st.fix_range(FixKind::OrphanMark, st.i, st.i + run - 1);
+    let allowed = st.o.allow_placeholder_base && has_placeholder_base(&st.chars, st.i);
+    if !allowed {
+        st.fix_range(FixKind::OrphanMark, st.i, st.i + run - 1);
+    }
     for _ in 0..run {
         if let Some(m) = st.peek(0) {
             st.keep(m);

@@ -8,6 +8,7 @@ Fix Thai typing and encoding mistakes (`เเ` to `แ`, misordered vowels and 
 >
 > ```sh
 > node bindings/npm/build.mjs
+> node bindings/npm/build.mjs --check
 > cd bindings/npm && node --test
 > ```
 
@@ -31,7 +32,11 @@ import {
   normalizePieces,
   normalizePiecesChanges,
   searchKey,
+  searchKeyWith,
   findAll,
+  findAllWith,
+  applyChange,
+  applyChangeToPieces,
 } from "thai-tidy";
 
 // 1. Default normalization (encoding fixes + Royal Institute mai yamok + AM/PM space)
@@ -56,14 +61,17 @@ const rep = normalizeReport("🙂 ดูแลเเม่", { preset: "encoding
 
 // 4. Per-point changes (for a "fix this" button)
 const { fixed, changes } = normalizeChanges("เเม่กับลูกๆ");
+applyChange("เเม่กับลูกๆ", changes[0]); // "แม่กับลูกๆ"
 // changes[0] -> { index: 0, length: 2, replacement: "แ", level: "sure", ... }
 // changes[1] -> { index: 7, length: 1, replacement: " ๆ", level: "sure", ... }
 
 // 5. Search across wrongly typed Thai (positions work directly with String.prototype.slice)
 searchKey("เเม่") === searchKey("แม่"); // true
+searchKeyWith("ตอนที่ ๑๒", { sameDigits: false }) !== searchKeyWith("ตอนที่ 12", { sameDigits: false }); // true
 const text = "🙂 ดูแลเเม่ แล้วพาแม่ไปเที่ยว";
 const hits = findAll(text, "แม่");
 hits.map((h) => text.slice(h.start, h.end)); // ["เเม่", "แม่"]
+findAllWith("Shin GODZILLA, shin godzilla", "shin", { ignoreCase: false }); // matches only "shin"
 
 // 6. Tagged text such as ASS/SRT subtitles, Markdown or HTML
 // Hide tags first, pass the visible pieces, then put tags back between returned pieces.
@@ -71,8 +79,8 @@ const { pieces, fixes } = normalizePieces(["เด็กๆ", "เเม่", "�
 // pieces === ["เด็ก ๆ ", "แม่", "ข\u{0E35}\u{0E49}"]
 
 const tagged = normalizePiecesChanges(["🙂 เด็กๆ", "👨‍👩‍👧 เเม่"]);
-// tagged.pieces === ["🙂 เด็ก ๆ ", "👨‍👩‍👧 แม่"]
-// tagged.changes[1].piece === 1, tagged.changes[1].pieceIndex === 9
+applyChangeToPieces(["🙂 เด็กๆ", "👨‍👩‍👧 เเม่"], tagged.changes[1]);
+// ["🙂 เด็กๆ", "👨‍👩‍👧 แม่"]
 ```
 
 ## Options (16 options)

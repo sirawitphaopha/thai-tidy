@@ -15,6 +15,7 @@ export type FixKind =
   | "OrphanMark"
   | "OrphanMarkRemoved"
   | "RepeatedLeadingVowel"
+  | "RepeatedLeadingVowelCollapsed"
   | "ImpossibleMarks"
   | "SaraAmComposed"
   | "InvisibleRemoved"
@@ -46,6 +47,16 @@ export interface Options {
   spaceBeforeAmPm?: boolean;
   trimTrailingSpaces?: boolean;
   paiyanSpacing?: boolean;
+  allowPlaceholderBase?: boolean;
+  collapseRepeatedLeadingVowels?: boolean;
+}
+
+export interface SearchOptions {
+  repairs?: Options;
+  sameQuotes?: boolean;
+  sameDigits?: boolean;
+  ignoreCase?: boolean;
+  ignoreYamokSpaces?: boolean;
 }
 
 /** A single repair. `index`, `length`, and `pieceIndex` are UTF-16 code units (for String.prototype.slice); `byte*` are UTF-8 byte offsets. */
@@ -109,4 +120,12 @@ export function normalizeChanges(text: string, options?: Options): ChangesResult
 export function normalizePieces(pieces: string[], options?: Options): PiecesResult;
 export function normalizePiecesChanges(pieces: string[], options?: Options): PiecesChangesResult;
 export function searchKey(text: string): string;
+export function searchKeyWith(text: string, searchOptions?: SearchOptions): string;
 export function findAll(haystack: string, needle: string): MatchRange[];
+export function findAllWith(
+  haystack: string,
+  needle: string,
+  searchOptions?: SearchOptions,
+): MatchRange[];
+export function applyChange(text: string, change: Change): string;
+export function applyChangeToPieces(pieces: readonly string[], change: Change): string[];

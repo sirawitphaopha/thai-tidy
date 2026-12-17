@@ -13,7 +13,9 @@ export type BoolOptionKey =
   | "tight_quotes"
   | "quote_scope"
   | "spaced_dots"
-  | "space_before_am_pm";
+  | "space_before_am_pm"
+  | "allow_placeholder_base"
+  | "collapse_repeated_leading_vowels";
 
 export type ChoiceOptionKey = "yamok" | "ellipsis" | "quotes" | "digits";
 
@@ -29,6 +31,8 @@ export interface WebOptions {
   quote_scope: boolean; // false = Line, true = Text
   spaced_dots: boolean;
   space_before_am_pm: boolean;
+  allow_placeholder_base: boolean;
+  collapse_repeated_leading_vowels: boolean;
   yamok: number; // 0 keep, 1 spaced
   ellipsis: number; // 0 keep, 1 char, 2 dots
   quotes: number; // 0 keep, 1 curly, 2 straight

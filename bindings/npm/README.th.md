@@ -8,6 +8,7 @@
 >
 > ```sh
 > node bindings/npm/build.mjs
+> node bindings/npm/build.mjs --check
 > cd bindings/npm && node --test
 > ```
 
@@ -31,7 +32,11 @@ import {
   normalizePieces,
   normalizePiecesChanges,
   searchKey,
+  searchKeyWith,
   findAll,
+  findAllWith,
+  applyChange,
+  applyChangeToPieces,
 } from "thai-tidy";
 
 // 1. ค่าเริ่มต้น (ซ่อมการเข้ารหัส + ไม้ยมกแบบราชบัณฑิต + วรรคก่อน AM/PM)
@@ -56,14 +61,17 @@ const rep = normalizeReport("🙂 ดูแลเเม่", { preset: "encoding
 
 // 4. จุดเปลี่ยนรายจุด (สำหรับทำปุ่มแก้ทีละจุด)
 const { fixed, changes } = normalizeChanges("เเม่กับลูกๆ");
+applyChange("เเม่กับลูกๆ", changes[0]); // "แม่กับลูกๆ"
 // changes[0] -> { index: 0, length: 2, replacement: "แ", level: "sure", ... }
 // changes[1] -> { index: 7, length: 1, replacement: " ๆ", level: "sure", ... }
 
 // 5. ค้นหาข้อความที่พิมพ์ผิดรหัส (ตำแหน่งใช้กับ String.prototype.slice ได้ตรง)
 searchKey("เเม่") === searchKey("แม่"); // true
+searchKeyWith("ตอนที่ ๑๒", { sameDigits: false }) !== searchKeyWith("ตอนที่ 12", { sameDigits: false }); // true
 const text = "🙂 ดูแลเเม่ แล้วพาแม่ไปเที่ยว";
 const hits = findAll(text, "แม่");
 hits.map((h) => text.slice(h.start, h.end)); // ["เเม่", "แม่"]
+findAllWith("Shin GODZILLA, shin godzilla", "shin", { ignoreCase: false }); // เจอเฉพาะ "shin"
 
 // 6. ข้อความที่มีแท็ก เช่น ซับ ASS/SRT, Markdown หรือ HTML
 // ซ่อนแท็กเองก่อน ส่งเฉพาะท่อนข้อความที่ตาเห็น แล้วเสียบแท็กกลับระหว่างท่อนที่ได้คืน
@@ -71,8 +79,8 @@ const { pieces, fixes } = normalizePieces(["เด็กๆ", "เเม่", "�
 // pieces === ["เด็ก ๆ ", "แม่", "ข\u{0E35}\u{0E49}"]
 
 const tagged = normalizePiecesChanges(["🙂 เด็กๆ", "👨‍👩‍👧 เเม่"]);
-// tagged.pieces === ["🙂 เด็ก ๆ ", "👨‍👩‍👧 แม่"]
-// tagged.changes[1].piece === 1, tagged.changes[1].pieceIndex === 9
+applyChangeToPieces(["🙂 เด็กๆ", "👨‍👩‍👧 เเม่"], tagged.changes[1]);
+// ["🙂 เด็กๆ", "👨‍👩‍👧 แม่"]
 ```
 
 ## ตัวเลือกทั้งหมด (16 ตัวเลือก)
