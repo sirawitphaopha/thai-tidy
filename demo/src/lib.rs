@@ -9,7 +9,8 @@ use std::cell::RefCell;
 use std::fmt::Write as _;
 
 use thai_tidy::{
-    find_all, normalize_changes, Digits, Ellipsis, Level, Options, QuoteScope, Quotes, Yamok,
+    find_all_with, normalize_changes, Digits, Ellipsis, Level, Options, QuoteScope, Quotes,
+    SearchOptions, Yamok,
 };
 
 thread_local! {
@@ -66,6 +67,13 @@ pub extern "C" fn check(len: usize, flags: u32) -> usize {
 #[allow(unsafe_code)] // only for #[no_mangle]: the page finds the function by name
 #[no_mangle]
 pub extern "C" fn find(text_len: usize, needle_len: usize) -> usize {
+    find_with(text_len, needle_len, 0)
+}
+
+/// Same as [`find`], with `ignore_tonemarks != 0` to ignore Thai tone marks.
+#[allow(unsafe_code)] // only for #[no_mangle]: the page finds the function by name
+#[no_mangle]
+pub extern "C" fn find_with(text_len: usize, needle_len: usize, ignore_tonemarks: u32) -> usize {
     let (text, needle) = INPUT.with(|b| {
         let b = b.borrow();
         let text = b.get(..text_len).unwrap_or_default();
@@ -78,7 +86,7 @@ pub extern "C" fn find(text_len: usize, needle_len: usize) -> usize {
             String::from_utf8_lossy(needle).into_owned(),
         )
     });
-    let answer = hits(&text, &needle);
+    let answer = hits_with(&text, &needle, ignore_tonemarks != 0);
     OUTPUT.with(|o| {
         let mut o = o.borrow_mut();
         *o = answer;
@@ -138,11 +146,12 @@ fn flags(o: Options) -> u32 {
         | bit(o.collapse_repeated_leading_vowels, 20)
 }
 
-fn hits(text: &str, needle: &str) -> String {
+fn hits_with(text: &str, needle: &str, ignore_tonemarks: bool) -> String {
     let mut s = String::from("{\"hits\":[");
     let mut chars_before = 0;
     let mut counted_to = 0;
-    for (n, r) in find_all(text, needle).into_iter().enumerate() {
+    let opts = SearchOptions::new().ignore_tonemarks(ignore_tonemarks);
+    for (n, r) in find_all_with(text, needle, opts).into_iter().enumerate() {
         chars_before += text
             .get(counted_to..r.start)
             .map_or(0, |t| t.chars().count());
@@ -272,8 +281,13 @@ mod tests {
 
     #[test]
     fn hits_are_in_characters() {
-        assert_eq!(hits("ดูแลเเม่ แล้วพาแม่", "แม่"), "{\"hits\":[[4,4],[15,3]]}");
-        assert_eq!(hits("แม่", ""), "{\"hits\":[]}");
+        assert_eq!(
+            hits_with("ดูแลเเม่ แล้วพาแม่", "แม่", false),
+            "{\"hits\":[[4,4],[15,3]]}"
+        );
+        assert_eq!(hits_with("แม่", "", false), "{\"hits\":[]}");
+        assert_eq!(hits_with("วันนี้แม่น้ำใส", "แมนำ", false), "{\"hits\":[]}");
+        assert_eq!(hits_with("วันนี้แม่น้ำใส", "แมนำ", true), "{\"hits\":[[6,6]]}");
     }
 
     #[test]

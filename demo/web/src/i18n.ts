@@ -53,6 +53,8 @@ export interface Dict {
   findPh: string;
   findNone: string;
   findTitle: string;
+  findIgnoreTones: string;
+  findIgnoreTonesTip: string;
   zoomTitle: [string, string, string];
   took: (ms: number) => string;
   resultTitle: string;
@@ -144,6 +146,8 @@ export const TEXT: Record<Lang, Dict> = {
     findPh: "ค้นหา (search_key: พิมพ์ แม่ เจอ เเม่ ด้วย)",
     findNone: "ไม่เจอ",
     findTitle: "ค้นหาด้วยกุญแจค้นหาของ crate (search_key): พิมพ์ แม่ เจอ เเม่ ด้วย · Enter จุดถัดไป · Shift+Enter จุดก่อนหน้า · Esc ล้าง",
+    findIgnoreTones: "ไม่สนวรรณยุกต์",
+    findIgnoreTonesTip: "ค้นหาแบบไม่สนไม้เอก โท ตรี จัตวา (เช่น พิมพ์ แมนำ เจอ แม่น้ำ)",
     zoomTitle: ["ตัวเล็ก", "ตัวกลาง", "ตัวใหญ่"],
     took: (ms) =>
       ms < 1000
@@ -212,8 +216,10 @@ export const TEXT: Record<Lang, Dict> = {
       OrphanMarkRemoved: "ลบสระหรือวรรณยุกต์ที่ไม่มีพยัญชนะนำ เครื่องหมายนี้อาจเป็นของตัวอักษรที่หายไป ควรดู",
       RepeatedLeadingVowel: "สระหน้าซ้ำสองตัว (โโ ใใ ไไ แแ) น่าจะพิมพ์ผิด แต่บางคำตั้งใจ ต้องดูเอง",
       RepeatedLeadingVowelCollapsed: "ยุบสระหน้าตัวเดียวกันที่พิมพ์ซ้ำ (แแ โโ ไไ ใใ) ให้เหลือตัวเดียว ควรตรวจสอบอีกครั้ง",
+      MixedLeadingVowels: "มีสระหน้าต่างชนิดติดกัน (เช่น เแ ไแ โแ แเ) ซึ่งไม่มีในภาษาไทยและระบบเดาไม่ได้ว่าตั้งใจพิมพ์ตัวไหน ไม่ได้แก้",
       ImpossibleMarks: "เครื่องหมายบนพยัญชนะเดียวกันที่อยู่ด้วยกันไม่ได้ ไม่ได้แก้",
       SaraAmComposed: "นิคหิตกับสระอา (ํ + า) ต่อเป็นสระอำ (ำ) ตัวเดียว",
+      SaraAaForLakkhangyao: "พิมพ์สระอา (า) หลัง ฤ หรือ ฦ แทนลากข้างยาว (ๅ) เช่น ฤาษี → ฤๅษี",
       InvisibleRemoved: "ลบอักขระล่องหนที่ติดมาตอนก๊อปจากเว็บหรือ PDF",
       Space: "ช่องว่างแปลก (เช่น no-break space) เป็นวรรคธรรมดา หรือวรรคซ้อนเหลือวรรคเดียว",
       TrailingSpace: "ลบวรรคท้ายบรรทัด",
@@ -245,10 +251,30 @@ export const TEXT: Record<Lang, Dict> = {
       filterCrate: "เครต (Rust)",
       entries: [
         {
+          kind: "web",
+          version: "web 2.0.1",
+          date: "2026-12-18",
+          badge: "รุ่นล่าสุด",
+          items: [
+            "เพิ่มปุ่มสลับ “ไม่สนวรรณยุกต์” (ignore_tonemarks) ในแถบค้นหา เชื่อมกับฟังก์ชัน WASM find_with ใหม่",
+            "รองรับใบเตือนใหม่ของ crate 0.3.4: MixedLeadingVowels (สระหน้าต่างชนิดติดกัน) และ SaraAaForLakkhangyao (ฤา→ฤๅ / ฦา→ฦๅ) พร้อมค้นหาไม่สนวรรค ฯลฯ และ 10:30PM อัตโนมัติ",
+          ],
+        },
+        {
+          kind: "crate",
+          version: "crate 0.3.4",
+          date: "2026-12-18",
+          items: [
+            "สระล่าง (ุ, ู) คู่กับพินทุ (ฺ) บนพยัญชนะตัวเดียวนับเป็น ImpossibleMarks (ไม่สลับลำดับ)",
+            "เพิ่ม FixKind::MixedLeadingVowels (Unfixed) เตือนสระหน้าต่างชนิดติดกัน เช่น เแ ไแ โแ แเ โดยไม่เดาแก้เอง",
+            "ขยาย SearchOptions ครบทั้ง Rust และ bindings/npm: ignore_paiyan_spaces และ ignore_am_pm_spaces (เปิดเริ่มต้น), และ ignore_tonemarks (ปิดเริ่มต้น + ปุ่มสลับในช่องค้นหาหน้าเว็บ)",
+            "ซ่อม ฤา → ฤๅ และ ฦา → ฦๅ (FixKind::SaraAaForLakkhangyao ระดับ Sure เปิดตลอดทุกชุดรวมการค้นหา)",
+          ],
+        },
+        {
           kind: "crate",
           version: "crate 0.3.3",
           date: "2026-12-17",
-          badge: "รุ่นล่าสุด",
           items: [
             "อัปเกรดการค้นหา find_all_with เป็นอัลกอริทึม KMP เวลาเชิงเส้น O(N + M)",
             "เพิ่มตัวเลือก allow_placeholder_base ยอมรับ - – ◌ และ &nbsp; หน้าสระ/วรรณยุกต์ในตำราและตารางเว็บ (ปิดเป็นค่าเริ่มต้น)",
@@ -474,6 +500,8 @@ export const TEXT: Record<Lang, Dict> = {
     findPh: "Search (search_key: แม่ also finds เเม่)",
     findNone: "none",
     findTitle: "Searches with search_key: แม่ also finds เเม่ typed wrong · Enter next · Shift+Enter previous · Esc clear",
+    findIgnoreTones: "Ignore tones",
+    findIgnoreTonesTip: "Ignore Thai tone marks (่ ้ ๊ ๋), e.g. แมนำ finds แม่น้ำ",
     zoomTitle: ["Small text", "Medium text", "Large text"],
     took: (ms) =>
       ms < 1000
@@ -542,8 +570,10 @@ export const TEXT: Record<Lang, Dict> = {
       OrphanMarkRemoved: "Removed a vowel or tone mark with no consonant in front. It may have belonged to a lost letter, check it",
       RepeatedLeadingVowel: "A leading vowel typed twice (โโ ใใ ไไ แแ). Probably a typo, but some words mean it, look yourself",
       RepeatedLeadingVowelCollapsed: "Collapsed repeated identical leading vowels (แแ โโ ไไ ใใ) down to one; check the word",
+      MixedLeadingVowels: "Two different leading vowels sit next to each other (such as เแ, ไแ, โแ, แเ), which cannot occur in Thai and cannot be guessed safely; left as typed",
       ImpossibleMarks: "Marks that cannot sit together on one consonant, left as typed",
       SaraAmComposed: "Nikhahit plus sara aa (ํ + า) joined into one sara am (ำ)",
+      SaraAaForLakkhangyao: "Sara aa (า) typed after ฤ or ฦ instead of lakkhangyao (ๅ), e.g. ฤาษี → ฤๅษี",
       InvisibleRemoved: "Removed an invisible character picked up when copying from the web or a PDF",
       Space: "An odd space (a no-break space, for instance) made plain, or repeated spaces made one",
       TrailingSpace: "Removed spaces at a line end",
@@ -575,10 +605,30 @@ export const TEXT: Record<Lang, Dict> = {
       filterCrate: "Crate (Rust)",
       entries: [
         {
+          kind: "web",
+          version: "web 2.0.1",
+          date: "2026-12-18",
+          badge: "Latest",
+          items: [
+            "Added an “Ignore tones” (ignore_tonemarks) toggle button in the search bar powered by the new WASM find_with export",
+            "Supports crate 0.3.4 labels MixedLeadingVowels and SaraAaForLakkhangyao (ฤา→ฤๅ / ฦา→ฦๅ), plus default-on paiyan and AM/PM space-insensitive search",
+          ],
+        },
+        {
+          kind: "crate",
+          version: "crate 0.3.4",
+          date: "2026-12-18",
+          items: [
+            "Lower vowels (ุ, ู) paired with phinthu (ฺ) on one consonant are now reported as ImpossibleMarks without reordering",
+            "Added FixKind::MixedLeadingVowels (Unfixed) to flag adjacent different leading vowels (เแ, ไแ, โแ, แเ) without guessing",
+            "Expanded SearchOptions in Rust and bindings/npm: ignore_paiyan_spaces and ignore_am_pm_spaces (on by default), plus ignore_tonemarks (off by default, toggleable in the web search bar)",
+            "Repairs ฤา → ฤๅ and ฦา → ฦๅ (FixKind::SaraAaForLakkhangyao, Level::Sure, always on including search)",
+          ],
+        },
+        {
           kind: "crate",
           version: "crate 0.3.3",
           date: "2026-12-17",
-          badge: "Latest",
           items: [
             "Upgraded find_all_with to linear-time KMP O(N + M) search",
             "Added allow_placeholder_base option to accept -, –, ◌, and &nbsp; before Thai marks in grammar notes and web tables (off by default)",

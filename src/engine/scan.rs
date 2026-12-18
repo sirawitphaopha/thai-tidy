@@ -6,7 +6,7 @@ use crate::glyphs::{
 };
 use crate::old_pdf::is_thai_pua;
 use crate::style::{Digits, Ellipsis, Quotes, Yamok};
-use crate::syllable::{cluster_needs_fix, is_mark, is_thai_consonant, SARA_AM, SARA_E};
+use crate::syllable::{cluster_needs_fix, is_mark, is_thai_consonant, SARA_AA, SARA_AM, SARA_E};
 use crate::Options;
 
 /// Only looks for characters that some enabled option would act on, so clean
@@ -21,6 +21,7 @@ pub(crate) fn needs_work(text: &str, o: Options) -> bool {
     for c in text.chars() {
         let mark = c == SARA_AM || is_mark(c);
         let hit = (c == SARA_E && prev == SARA_E)
+            || (c == SARA_AA && matches!(prev, 'ฤ' | 'ฦ'))
             || (o.fix_pdf_codes && is_thai_pua(c))
             || (o.remove_invisible && is_invisible(c))
             || (o.unify_spaces && is_odd_space(c))

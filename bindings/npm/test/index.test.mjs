@@ -119,6 +119,13 @@ test("normalizeReport and normalizeChanges return structured results", () => {
     imp.changes[0].fixes.map((f) => f.kind),
     ["ImpossibleMarks"],
   );
+
+  // Sara aa after ฤ/ฦ is repaired to lakkhangyao (always on, level sure).
+  const lak = normalizeReport("ฤาษี", { preset: "encodingOnly" });
+  assert.equal(lak.fixed, "ฤๅษี");
+  assert.equal(lak.fixes.length, 1);
+  assert.equal(lak.fixes[0].kind, "SaraAaForLakkhangyao");
+  assert.equal(lak.fixes[0].level, "sure");
 });
 
 test("searchKey and findAll match wrongly typed Thai", () => {
@@ -159,6 +166,29 @@ test("searchKeyWith and findAllWith respect SearchOptions", () => {
   assert.notEqual(
     searchKeyWith("ไป. . .", { repairs: { preset: "encodingOnly" } }),
     searchKeyWith("ไป...", { repairs: { preset: "encodingOnly" } }),
+  );
+
+  // 8.2 & 8.8: paiyan spaces & AM/PM spaces (default on), ignoreTonemarks (default off)
+  assert.equal(searchKey("ขนมฯลฯมากมาย"), searchKey("ขนม ฯลฯ มากมาย"));
+  assert.notEqual(
+    searchKeyWith("ขนมฯลฯมากมาย", { ignorePaiyanSpaces: false }),
+    searchKeyWith("ขนม ฯลฯ มากมาย", { ignorePaiyanSpaces: false }),
+  );
+  assert.equal(searchKey("10:30PM"), searchKey("10:30 PM"));
+  assert.notEqual(
+    searchKeyWith("10:30PM", { ignoreAmPmSpaces: false }),
+    searchKeyWith("10:30 PM", { ignoreAmPmSpaces: false }),
+  );
+  assert.notEqual(searchKey("ว่ากล่าว"), searchKey("วากล่าว"));
+  assert.equal(
+    searchKeyWith("ว่ากล่าว", { ignoreTonemarks: true }),
+    searchKeyWith("วากล่าว", { ignoreTonemarks: true }),
+  );
+  const river = "วันนี้แม่น้ำใสมาก";
+  const rhits = findAllWith(river, "แมนำ", { ignoreTonemarks: true });
+  assert.deepEqual(
+    rhits.map((h) => river.slice(h.start, h.end)),
+    ["แม่น้ำ"],
   );
 });
 

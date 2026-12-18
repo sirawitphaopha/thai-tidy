@@ -219,6 +219,7 @@ pub(crate) fn process(
             || quotes::quote(&mut st, c)
             || symbols::digit(&mut st, c)
             || symbols::am_pm_space(&mut st, c)
+            || thai::sara_aa_for_lakkhangyao(&mut st, c)
             || thai::syllable(&mut st, c)
             || thai::orphan_marks(&mut st, c);
         if !taken {

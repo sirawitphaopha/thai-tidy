@@ -88,6 +88,9 @@ function packSearchOptions(sopts) {
   sFlags = setBit(sFlags, 1, sopts.sameDigits);
   sFlags = setBit(sFlags, 2, sopts.ignoreCase);
   sFlags = setBit(sFlags, 3, sopts.ignoreYamokSpaces);
+  sFlags = setBit(sFlags, 4, sopts.ignorePaiyanSpaces);
+  sFlags = setBit(sFlags, 5, sopts.ignoreAmPmSpaces);
+  sFlags = setBit(sFlags, 6, sopts.ignoreTonemarks);
   return { repairsFlags: repairsFlags >>> 0, sFlags: sFlags >>> 0 };
 }
 

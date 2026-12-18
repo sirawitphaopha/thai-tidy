@@ -29,9 +29,16 @@ The full guide, with every function, every option and the version history, is in
 
 ## What's new
 
+**0.3.4**
+
+- Lower vowel (`ุ`, `ู`) combined with phinthu (`ฺ`) on the same consonant is now left as typed and reported as `FixKind::ImpossibleMarks` (`Level::Unfixed`) without allocating on the fast path
+- Added `FixKind::MixedLeadingVowels` (`Level::Unfixed`) to flag adjacent different Thai leading vowels (`เแ`, `ไแ`, `โแ`, `แเ`) without guessing a replacement
+- Expanded `SearchOptions` (Rust and `bindings/npm`): `ignore_paiyan_spaces` (`ขนมฯลฯมากมาย` meets `ขนม ฯลฯ มากมาย`, `กรุงเทพฯ` meets `กรุงเทพ ฯ`) and `ignore_am_pm_spaces` (`10:30PM` meets `10:30 PM`) are on by default, and `ignore_tonemarks` (`ว่ากล่าว` meets `วากล่าว`, `แม่น้ำ` meets `แมนำ`) is off by default (with a toggle button in the web playground search bar)
+- Always-on encoding repair for `ฤา` -> `ฤๅ` and `ฦา` -> `ฦๅ` (`FixKind::SaraAaForLakkhangyao`, `Level::Sure`), automatically applied in `search_key` and `find_all` as well
+
 **0.3.3**
 
-- Upgraded `find_all_with` (`src/search.rs`) to linear-time KMP (`O(N + M)`), eliminating worst-case slowdown on long repetitive text
+- Upgraded `find_all_with` (`src/search/find.rs`) to linear-time KMP (`O(N + M)`), eliminating worst-case slowdown on long repetitive text
 - `allow_placeholder_base`: treats grammatical placeholders (`-`, en-dash `–`, dotted circle `◌`, and `&nbsp;`) before a Thai mark as a valid base instead of flagging `OrphanMark` (off by default)
 - `collapse_repeated_leading_vowels`: collapses repeated identical leading vowels (`แแ` -> `แ`, `โโ` -> `โ`, `ไไ` -> `ไ`, `ใใ` -> `ใ`, including `เเแ` / `แเเ` / `เเเเ` -> `แ`) as `FixKind::RepeatedLeadingVowelCollapsed` (`Level::Check`); on in `new()`, `novel()`, and `subtitle()`, off in `encoding_only()`
 - Brought `bindings/npm` to full Rust parity (`SearchOptions`, `searchKeyWith`, `findAllWith`, `applyChange`, `applyChangeToPieces`, and `build.mjs --check` wired into `just check` and CI)
@@ -111,6 +118,7 @@ These mistakes look identical to the correct text but are stored differently. Te
 | The same mark typed twice | `ก` `่` `่` | `ก` `่` |
 | Two different tone marks or upper vowels on one consonant | `ก` `่` `้` / `ก` `ิ` `ี` | `ก` `้` / `ก` `ี` (the last one wins, reported as a guess) |
 | Nikhahit (ํ) on top of sara am (ำ) | `ก` `ํ` `ำ` | `ก` `ำ` |
+| Sara aa (า) typed for lakkhangyao (ๅ) after ฤ or ฦ | `ฤ` `า` `ษ` `ี` | `ฤ` `ๅ` `ษ` `ี` |
 | Codes left by old Thai PDF fonts | `ก` `U+F70A` | `ก` `่` |
 
 **Reported only, left untouched (`Level::Unfixed`, always on):**
@@ -283,7 +291,7 @@ PROPTEST_CASES=50000 cargo test --release --all-features --test random
 cargo test --release --test speed -- --ignored --nocapture
 ```
 
-Latest run (2026-12-17): 189 tests and 88 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each.
+Latest run (2026-12-18): 191 tests and 88 code examples (from both guides) pass, with the speed test skipped by default. The randomised tests pass at 20,000 cases each.
 
 ## Performance (0.5–5 MB)
 
@@ -339,7 +347,9 @@ thai-tidy/
 │   ├── options.rs          # Options & presets (new, novel, subtitle, encoding_only)
 │   ├── style.rs            # writing-style enums
 │   ├── report.rs           # Fix, FixKind & Level
-│   ├── search.rs           # search_key, find_all & SearchOptions
+│   ├── search/
+│   │   ├── mod.rs          # SearchOptions & search_key / search_key_with
+│   │   └── find.rs         # linear-time KMP find_all / find_all_with
 │   ├── pieces.rs           # normalize_pieces & normalize_pieces_changes
 │   ├── syllable.rs         # Thai syllable cluster & mark order
 │   ├── old_pdf.rs          # legacy Windows/Mac PDF PUA codes
@@ -357,7 +367,7 @@ thai-tidy/
 │       ├── quotes.rs       # quotation marks, apostrophes, feet & inches
 │       ├── symbols.rs      # ellipsis, digits & AM/PM spacing
 │       └── thai.rs         # syllables, เเ → แ, orphan marks & repeated vowels
-├── demo/                   # WebAssembly bridge & React/Vite/Tailwind playground (v2.0.0)
+├── demo/                   # WebAssembly bridge & React/Vite/Tailwind playground (v2.0.1)
 │   ├── src/lib.rs          # WASM bridge
 │   ├── web/                # playground source (React 19 + Vite 6 + TS + Tailwind v4)
 │   ├── build.mjs           # single-file bundler & parity checker (--check)
@@ -374,7 +384,7 @@ thai-tidy/
 | `src/style.rs` | The writing-style choices: mai yamok (ๆ), ellipsis, quotes, quote scope, digits |
 | `src/report.rs` | The repair report `Fix` `FixKind` and the three warning levels `Level` |
 | `src/changes/` | `normalize_changes` and `Change` (`mod.rs`), plus span grouping (`build.rs`) |
-| `src/search.rs` | `search_key` and `find_all` (and the `_with` forms with `SearchOptions`): searching by one form of the text |
+| `src/search/` | `SearchOptions` and `search_key` (`mod.rs`), plus linear-time KMP `find_all` (`find.rs`): searching by one form of the text |
 | `src/pieces.rs` | `normalize_pieces` and `normalize_pieces_changes`, for text cut into pieces at its tags |
 | `src/syllable.rs` | One Thai syllable and the standard order of its marks |
 | `src/old_pdf.rs` | Codes left by old Thai PDF fonts, and which groups to convert |

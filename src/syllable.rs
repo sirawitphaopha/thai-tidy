@@ -5,7 +5,7 @@ use alloc::string::String;
 
 pub(crate) const SARA_E: char = '\u{0E40}'; // เ
 pub(crate) const SARA_AE: char = '\u{0E41}'; // แ
-const SARA_AA: char = '\u{0E32}'; // า
+pub(crate) const SARA_AA: char = '\u{0E32}'; // า
 pub(crate) const SARA_AM: char = '\u{0E33}'; // ำ
 const NIKHAHIT: char = '\u{0E4D}'; // ํ
 
@@ -170,12 +170,15 @@ pub(crate) fn rebuild_cluster(rest: &[char], out: &mut String) -> ClusterResult 
     }
 
     let has_above = slots[Slot::Above as usize].is_some();
-    let has_below =
-        slots[Slot::Below as usize].is_some() || slots[Slot::Phinthu as usize].is_some();
+    let has_below_vowel = slots[Slot::Below as usize].is_some();
+    let has_phinthu = slots[Slot::Phinthu as usize].is_some();
+    let has_below = has_below_vowel || has_phinthu;
     let maitaikhu_with_tone =
         slots[Slot::Above as usize] == Some('\u{0E47}') && slots[Slot::Tone as usize].is_some();
-    res.impossible =
-        (has_above && has_below) || (has_am && (has_above || has_below)) || maitaikhu_with_tone;
+    res.impossible = (has_above && has_below)
+        || (has_below_vowel && has_phinthu)
+        || (has_am && (has_above || has_below))
+        || maitaikhu_with_tone;
 
     if res.impossible {
         // Leave impossible mark sets exactly as typed so the user sees the
@@ -207,7 +210,8 @@ pub(crate) fn cluster_needs_fix(rest: impl Iterator<Item = char>) -> bool {
     let mut has_am = false;
     let mut has_nikhahit = false;
     let mut last_above: Option<char> = None;
-    let mut has_below = false;
+    let mut has_below_vowel = false;
+    let mut has_phinthu = false;
     let mut has_tone = false;
     let mut dirty = false;
     for m in rest {
@@ -231,7 +235,8 @@ pub(crate) fn cluster_needs_fix(rest: impl Iterator<Item = char>) -> bool {
                 }
                 match slot {
                     Slot::Above => last_above = Some(m),
-                    Slot::Below | Slot::Phinthu => has_below = true,
+                    Slot::Below => has_below_vowel = true,
+                    Slot::Phinthu => has_phinthu = true,
                     Slot::Tone => has_tone = true,
                     Slot::Nikhahit => has_nikhahit = true,
                     Slot::Silent => {}
@@ -242,7 +247,9 @@ pub(crate) fn cluster_needs_fix(rest: impl Iterator<Item = char>) -> bool {
         }
     }
     let has_above = last_above.is_some();
+    let has_below = has_below_vowel || has_phinthu;
     let impossible = (has_above && has_below)
+        || (has_below_vowel && has_phinthu)
         || (has_am && (has_above || has_below))
         || (last_above == Some('\u{0E47}') && has_tone);
     dirty && !impossible

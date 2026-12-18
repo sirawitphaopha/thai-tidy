@@ -284,6 +284,9 @@ fn search_flags(o: SearchOptions) -> u32 {
         | bit(o.same_digits, 1)
         | bit(o.ignore_case, 2)
         | bit(o.ignore_yamok_spaces, 3)
+        | bit(o.ignore_paiyan_spaces, 4)
+        | bit(o.ignore_am_pm_spaces, 5)
+        | bit(o.ignore_tonemarks, 6)
 }
 
 fn search_options(repairs_flags: u32, s_flags: u32) -> SearchOptions {
@@ -294,6 +297,9 @@ fn search_options(repairs_flags: u32, s_flags: u32) -> SearchOptions {
         .same_digits(bit(1))
         .ignore_case(bit(2))
         .ignore_yamok_spaces(bit(3))
+        .ignore_paiyan_spaces(bit(4))
+        .ignore_am_pm_spaces(bit(5))
+        .ignore_tonemarks(bit(6))
 }
 
 fn preset(n: u32) -> Options {

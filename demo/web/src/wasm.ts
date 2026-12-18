@@ -51,6 +51,7 @@ interface WasmExports {
   output_ptr: () => number;
   check: (len: number, flags: number) => number;
   find: (textLen: number, needleLen: number) => number;
+  find_with: (textLen: number, needleLen: number, ignoreTonemarks: number) => number;
   preset_flags: (n: number) => number;
 }
 
@@ -115,7 +116,12 @@ export function runCheck(
   return { fixed: parsed.fixed, changes: parsed.changes, tookMs };
 }
 
-export function runFind(wasm: WasmExports, text: string, needle: string): [number, number][] {
+export function runFind(
+  wasm: WasmExports,
+  text: string,
+  needle: string,
+  ignoreTonemarks = false,
+): [number, number][] {
   if (!needle) return [];
   const tb = encoder.encode(text);
   const nb = encoder.encode(needle);
@@ -123,7 +129,7 @@ export function runFind(wasm: WasmExports, text: string, needle: string): [numbe
   const mem = new Uint8Array(wasm.memory.buffer, ptr, tb.length + nb.length);
   mem.set(tb, 0);
   mem.set(nb, tb.length);
-  const outLen = wasm.find(tb.length, nb.length);
+  const outLen = wasm.find_with(tb.length, nb.length, ignoreTonemarks ? 1 : 0);
   const json = decoder.decode(new Uint8Array(wasm.memory.buffer, wasm.output_ptr(), outLen));
   const parsed = JSON.parse(json) as { hits: [number, number][] };
   return parsed.hits;

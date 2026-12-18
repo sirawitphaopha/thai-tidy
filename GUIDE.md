@@ -2,7 +2,7 @@
 
 **English** | [ไทย](GUIDE.th.md)
 
-Everything about `thai-tidy` 0.3.3: every function, every option, the repair report, and what each version brought.
+Everything about `thai-tidy` 0.3.4: every function, every option, the repair report, and what each version brought.
 
 Every code example in this guide runs as a test whenever `cargo test` runs, so if the code ever drifts away from the guide, the tests say so at once.
 
@@ -702,6 +702,18 @@ assert_eq!(normalize_with(&once, o), once);
 
 ## 9. Version history
 
+### 0.3.4 (2026-12-18)
+
+Added
+
+- `FixKind::MixedLeadingVowels` (`Level::Unfixed`): flags two different Thai leading vowels next to each other (`เแ`, `ไแ`, `โแ`, `แเ`) without guessing a replacement
+- Three new `SearchOptions` flags (in both Rust and `bindings/npm`): `ignore_paiyan_spaces` and `ignore_am_pm_spaces` (on by default), plus `ignore_tonemarks` (off by default, with a toggle in the web playground search bar)
+- Always-on encoding repair for `ฤา` -> `ฤๅ` and `ฦา` -> `ฦๅ` (`FixKind::SaraAaForLakkhangyao`, `Level::Sure`), also unified automatically in `search_key` and `find_all`
+
+Fixed
+
+- Lower vowels (`ุ`, `ู`) paired with phinthu (`ฺ`) on the same consonant are now treated as `FixKind::ImpossibleMarks` (`Level::Unfixed`) and left untouched rather than reordered
+
 ### 0.3.3 (2026-12-17)
 
 Added
@@ -713,7 +725,7 @@ Added
 
 Improved
 
-- Upgraded `find_all_with` (`src/search.rs`) to linear-time KMP (`O(N + M)`) for fast search on large repetitive documents
+- Upgraded `find_all_with` (`src/search/find.rs`) to linear-time KMP (`O(N + M)`) for fast search on large repetitive documents
 
 ### 0.3.2 (2026-12-16)
 

@@ -56,13 +56,20 @@ pub enum FixKind {
     /// two or more identical leading vowels in a row (`แแ` `โโ` `ไไ` `ใใ`) were
     /// collapsed to one. Level [`Level::Check`].
     RepeatedLeadingVowelCollapsed,
+    /// Two different leading vowels next to each other (`เแ` `ไแ` `โแ` `แเ`),
+    /// which cannot occur in Thai and cannot be guessed safely. Left as typed.
+    /// Level [`Level::Unfixed`].
+    MixedLeadingVowels,
     /// Marks on one consonant that cannot appear together in Thai (an upper
-    /// vowel with a lower vowel or phinthu, sara am with an upper or lower
-    /// vowel, or mai tai khu with a tone mark). Left as it is. Level
-    /// [`Level::Unfixed`].
+    /// vowel with a lower vowel or phinthu, a lower vowel with phinthu, sara am
+    /// with an upper or lower vowel, or mai tai khu with a tone mark). Left as
+    /// it is. Level [`Level::Unfixed`].
     ImpossibleMarks,
     /// Nikhahit + sara aa (`ํา`) was joined into sara am (`ำ`).
     SaraAmComposed,
+    /// Sara aa (`า`) after `ฤ` or `ฦ` was replaced with lakkhangyao (`ๅ`),
+    /// e.g. `ฤาษี` to `ฤๅษี`.
+    SaraAaForLakkhangyao,
     /// An invisible character such as a zero width space was removed.
     InvisibleRemoved,
     /// An odd space was made plain, or repeated spaces were collapsed.
@@ -106,9 +113,10 @@ impl FixKind {
             | FixKind::TagMoved
             | FixKind::OrphanMarkRemoved
             | FixKind::RepeatedLeadingVowelCollapsed => Level::Check,
-            FixKind::OrphanMark | FixKind::RepeatedLeadingVowel | FixKind::ImpossibleMarks => {
-                Level::Unfixed
-            }
+            FixKind::OrphanMark
+            | FixKind::RepeatedLeadingVowel
+            | FixKind::MixedLeadingVowels
+            | FixKind::ImpossibleMarks => Level::Unfixed,
             _ => Level::Sure,
         }
     }

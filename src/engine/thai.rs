@@ -4,7 +4,15 @@
 
 use super::State;
 use crate::report::FixKind;
-use crate::syllable::{is_mark, is_thai_consonant, rebuild_cluster, SARA_AE, SARA_AM, SARA_E};
+use crate::syllable::{
+    is_mark, is_thai_consonant, rebuild_cluster, SARA_AA, SARA_AE, SARA_AM, SARA_E,
+};
+
+const LAKKHANGYAO: char = '\u{0E45}'; // ๅ
+
+fn is_leading_vowel(c: char) -> bool {
+    matches!(c, 'เ' | 'แ' | 'โ' | 'ใ' | 'ไ')
+}
 
 /// เเ -> แ
 pub(super) fn double_sara_e(st: &mut State<'_>, c: char) -> bool {
@@ -18,11 +26,15 @@ pub(super) fn double_sara_e(st: &mut State<'_>, c: char) -> bool {
         st.i += 2;
         return true;
     }
-    let prev_ae = st.out.last() == Some(SARA_AE) && !st.out.s.ends_with("แแ");
+    let prev_out = st.out.last();
+    let prev_ae = prev_out == Some(SARA_AE) && !st.out.s.ends_with("แแ");
+    let prev_mixed = prev_out.is_some_and(|p| is_leading_vowel(p) && p != SARA_AE);
     st.out.push(SARA_AE, from);
     st.fix_range_joined(FixKind::DoubleSaraE, st.i, st.i + 1);
     if prev_ae {
         st.fix_range(FixKind::RepeatedLeadingVowel, st.i, st.i + 1);
+    } else if prev_mixed {
+        st.fix_range(FixKind::MixedLeadingVowels, st.i, st.i + 1);
     }
     st.i += 2;
     true
@@ -42,18 +54,27 @@ pub(super) fn collapse_repeated_leading_vowel(st: &mut State<'_>, c: char) -> bo
     }
     if run >= 2 {
         let from = st.here();
+        let prev_mixed = st.out.last().is_some_and(|p| is_leading_vowel(p) && p != c);
         st.out.push(c, from);
         st.fix_range_joined(FixKind::RepeatedLeadingVowelCollapsed, st.i, st.i + run - 1);
+        if prev_mixed {
+            st.fix_range(FixKind::MixedLeadingVowels, st.i, st.i + run - 1);
+        }
         st.i += run;
         return true;
     }
     false
 }
 
-/// โโ ใใ ไไ แแ: report only, telling them apart from real words needs a
-/// dictionary. One report covers the whole run of repeated vowels. The
-/// character is still handled by the next steps.
+/// โโ ใใ ไไ แแ (repeated same leading vowel) and เแ ไแ โแ แเ (mixed different
+/// leading vowels): report only (`Level::Unfixed`), leaving the text as typed.
 pub(super) fn note_repeated_leading_vowel(st: &mut State<'_>, c: char) {
+    if !is_leading_vowel(c) {
+        return;
+    }
+    if st.out.last().is_some_and(|p| is_leading_vowel(p) && p != c) {
+        st.fix_range(FixKind::MixedLeadingVowels, st.i, st.i);
+    }
     if !matches!(c, 'แ' | 'โ' | 'ใ' | 'ไ') || st.prev() == Some(c) {
         return;
     }
@@ -64,6 +85,18 @@ pub(super) fn note_repeated_leading_vowel(st: &mut State<'_>, c: char) {
         // เเ just turned into แ right before this แ
         st.fix_range(FixKind::RepeatedLeadingVowel, st.i, st.i);
     }
+}
+
+/// `ฤา` -> `ฤๅ` and `ฦา` -> `ฦๅ` (sara aa typed instead of lakkhangyao).
+pub(super) fn sara_aa_for_lakkhangyao(st: &mut State<'_>, c: char) -> bool {
+    if c != SARA_AA || !matches!(st.prev(), Some('ฤ' | 'ฦ')) {
+        return false;
+    }
+    let from = st.here();
+    st.out.push(LAKKHANGYAO, from);
+    st.fix_here(FixKind::SaraAaForLakkhangyao);
+    st.i += 1;
+    true
 }
 
 /// A Thai consonant with its marks, put back in the standard order.

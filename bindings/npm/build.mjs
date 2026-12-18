@@ -60,7 +60,7 @@ function checkParity() {
     ? [...optionsBlock[1].matchAll(/^\s+pub\s+([a-z_]+)\s*:/gm)].map((m) => m[1])
     : [];
 
-  const searchSrc = read(join(repoRoot, "src", "search.rs"));
+  const searchSrc = read(join(repoRoot, "src", "search", "mod.rs"));
   const searchBlock = searchSrc.match(/pub struct SearchOptions \{([\s\S]*?)\n\}/);
   const crateSearchOpts = searchBlock
     ? [...searchBlock[1].matchAll(/^\s+pub\s+([a-z_]+)\s*:/gm)].map((m) => m[1])

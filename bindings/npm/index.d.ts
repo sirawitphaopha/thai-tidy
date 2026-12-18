@@ -16,8 +16,10 @@ export type FixKind =
   | "OrphanMarkRemoved"
   | "RepeatedLeadingVowel"
   | "RepeatedLeadingVowelCollapsed"
+  | "MixedLeadingVowels"
   | "ImpossibleMarks"
   | "SaraAmComposed"
+  | "SaraAaForLakkhangyao"
   | "InvisibleRemoved"
   | "Space"
   | "TrailingSpace"
@@ -57,6 +59,9 @@ export interface SearchOptions {
   sameDigits?: boolean;
   ignoreCase?: boolean;
   ignoreYamokSpaces?: boolean;
+  ignorePaiyanSpaces?: boolean;
+  ignoreAmPmSpaces?: boolean;
+  ignoreTonemarks?: boolean;
 }
 
 /** A single repair. `index`, `length`, and `pieceIndex` are UTF-16 code units (for String.prototype.slice); `byte*` are UTF-8 byte offsets. */

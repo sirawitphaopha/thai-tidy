@@ -47,6 +47,7 @@ interface PlaygroundProps {
   baseOpts: WebOptions;
   canUndo: boolean;
   needle: string;
+  ignoreTones: boolean;
   hits: [number, number][];
   hitCur: number;
   onTextChange: (next: string) => void;
@@ -65,6 +66,7 @@ interface PlaygroundProps {
   onToggleBool: (k: BoolOptionKey) => void;
   onChangeChoice: (k: ChoiceOptionKey, val: number) => void;
   onNeedleChange: (val: string) => void;
+  onToggleIgnoreTones: () => void;
   onStepHit: (step: number) => void;
 }
 
@@ -88,6 +90,7 @@ export function Playground(props: PlaygroundProps) {
     baseOpts,
     canUndo,
     needle,
+    ignoreTones,
     hits,
     hitCur,
   } = props;
@@ -414,6 +417,19 @@ export function Playground(props: PlaygroundProps) {
               title={t.findTitle}
               className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400"
             />
+            <button
+              type="button"
+              onClick={props.onToggleIgnoreTones}
+              title={t.findIgnoreTonesTip}
+              aria-pressed={ignoreTones}
+              className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                ignoreTones
+                  ? "border-teal-500 bg-teal-50 text-teal-800"
+                  : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300 hover:text-slate-700"
+              }`}
+            >
+              {t.findIgnoreTones}
+            </button>
             {needle && (
               <div className="flex shrink-0 items-center gap-1">
                 <span className="font-mono text-[11px] text-slate-500">

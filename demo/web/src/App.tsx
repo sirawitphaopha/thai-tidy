@@ -54,6 +54,7 @@ export function App() {
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [fileName, setFileName] = useState("");
   const [needle, setNeedle] = useState("");
+  const [ignoreTones, setIgnoreTones] = useState(false);
   const [hits, setHits] = useState<[number, number][]>([]);
   const [hitCur, setHitCur] = useState(-1);
   const [toast, setToast] = useState<string | null>(null);
@@ -96,28 +97,28 @@ export function App() {
     });
   }, []);
 
-  const updateHits = useCallback((src: string, q: string) => {
+  const updateHits = useCallback((src: string, q: string, noTones: boolean) => {
     const w = wasmRef.current;
     if (!w || !q) {
       setHits([]);
       setHitCur(-1);
       return;
     }
-    const found = runFind(w, src, q);
+    const found = runFind(w, src, q, noTones);
     setHits(found);
     setHitCur(found.length > 0 ? 0 : -1);
   }, []);
 
   const handleTextChange = (next: string) => {
     setText(next);
-    if (needle) updateHits(next, needle);
+    if (needle) updateHits(next, needle, ignoreTones);
   };
 
   const applyWithUndo = (next: string, toastMsg: string) => {
     setUndoStack((s) => [...s.slice(-24), text]);
     setText(next);
     executeCheck(next, opts);
-    if (needle) updateHits(next, needle);
+    if (needle) updateHits(next, needle, ignoreTones);
     showToast(toastMsg);
   };
 
@@ -143,21 +144,21 @@ export function App() {
     setUndoStack((s) => s.slice(0, -1));
     setText(prev);
     executeCheck(prev, opts);
-    if (needle) updateHits(prev, needle);
+    if (needle) updateHits(prev, needle, ignoreTones);
     showToast(t.undone);
   };
 
   const handleSample = () => {
     setText(SAMPLE);
     executeCheck(SAMPLE, opts);
-    if (needle) updateHits(SAMPLE, needle);
+    if (needle) updateHits(SAMPLE, needle, ignoreTones);
   };
 
   const handleStressSample = () => {
     const big = getStressSample355kb();
     setText(big);
     executeCheck(big, opts);
-    if (needle) updateHits(big, needle);
+    if (needle) updateHits(big, needle, ignoreTones);
     showToast(t.stressLoaded);
   };
 
@@ -170,7 +171,7 @@ export function App() {
       }
       setText(clip);
       executeCheck(clip, opts);
-      if (needle) updateHits(clip, needle);
+      if (needle) updateHits(clip, needle, ignoreTones);
       showToast(t.pasted);
     } catch {
       showToast(t.pasteBlocked);
@@ -202,7 +203,7 @@ export function App() {
       const content = String(reader.result ?? "");
       setText(content);
       executeCheck(content, opts);
-      if (needle) updateHits(content, needle);
+      if (needle) updateHits(content, needle, ignoreTones);
     };
     reader.readAsText(file);
   };
@@ -261,6 +262,7 @@ export function App() {
           baseOpts={presets[preset] ?? opts}
           canUndo={undoStack.length > 0}
           needle={needle}
+          ignoreTones={ignoreTones}
           hits={hits}
           hitCur={hitCur}
           onTextChange={handleTextChange}
@@ -280,7 +282,12 @@ export function App() {
           onChangeChoice={handleChangeChoice}
           onNeedleChange={(val) => {
             setNeedle(val);
-            updateHits(text, val);
+            updateHits(text, val, ignoreTones);
+          }}
+          onToggleIgnoreTones={() => {
+            const next = !ignoreTones;
+            setIgnoreTones(next);
+            if (needle) updateHits(text, needle, next);
           }}
           onStepHit={(step) => {
             if (!hits.length) return;
